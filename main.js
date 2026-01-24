@@ -1,3 +1,4 @@
+// main.js
 const memeGrid = document.getElementById("memeGrid");
 const categoryScroll = document.getElementById("categoryScroll");
 const searchInput = document.getElementById("searchInput");
@@ -11,33 +12,35 @@ const modalAge = document.getElementById("modalAge");
 const modalDate = document.getElementById("modalDate");
 const modalClose = document.getElementById("modalClose");
 const likeBtn = document.getElementById("likeBtn");
+const shareBtn = document.getElementById("shareBtn");
 const likesCount = document.getElementById("likesCount");
 
-let memes = dogs;
+let memes = Array.isArray(dogs) ? dogs : [];
+let categories = ["All", "Puppies", "Working Dogs", "Small Breeds", "Big Dogs"];
 let currentCategory = "All";
 let liked = {};
 let currentDog = null;
 
-const categories = ["All", "Puppies", "Working Dogs", "Small Breeds", "Big Dogs"];
-
+// --- Categories ---
 function renderCategories() {
   categoryScroll.innerHTML = "";
   categories.forEach(cat => {
     const btn = document.createElement("button");
     btn.textContent = cat;
-    btn.className = `px-4 py-2 rounded-full border ${
+    btn.className = `px-4 py-2 rounded-full border transition ${
       cat === currentCategory ? "bg-blue-600 text-white" : "bg-white"
     }`;
-    btn.onclick = () => {
+    btn.addEventListener("click", () => {
       currentCategory = cat;
       currentLabel.textContent = cat;
       renderCategories();
       renderDogs(memes);
-    };
+    });
     categoryScroll.appendChild(btn);
   });
 }
 
+// --- Dog Cards ---
 function createCard(dog) {
   const card = document.createElement("div");
   card.className = "bg-white rounded-2xl shadow hover:shadow-xl cursor-pointer fade-in";
@@ -48,7 +51,7 @@ function createCard(dog) {
       <p class="text-sm text-gray-500">${dog.caption}</p>
     </div>
   `;
-  card.onclick = () => openModal(dog);
+  card.addEventListener("click", () => openModal(dog));
   return card;
 }
 
@@ -60,7 +63,9 @@ function renderDogs(list) {
   });
 }
 
+// --- Dog of the Day ---
 function pickDogOfDay() {
+  if (!memes.length) return;
   const index = new Date().getDate() % memes.length;
   const dog = memes[index];
   dogOfDay.innerHTML = `
@@ -70,6 +75,7 @@ function pickDogOfDay() {
   `;
 }
 
+// --- Modal ---
 function openModal(dog) {
   currentDog = dog;
   modalTitle.textContent = dog.title;
@@ -79,24 +85,29 @@ function openModal(dog) {
   likesCount.textContent = `${liked[dog.id] || 0} likes`;
   modal.style.display = "flex";
 }
+function closeModal() {
+  modal.style.display = "none";
+  currentDog = null;
+}
+modalClose.addEventListener("click", closeModal);
+modal.addEventListener("click", e => { if(e.target === modal) closeModal(); });
 
-modalClose.onclick = () => modal.style.display = "none";
-modal.onclick = e => e.target === modal && (modal.style.display = "none");
-
-likeBtn.onclick = () => {
-  if (!currentDog) return;
+// --- Likes ---
+likeBtn.addEventListener("click", () => {
+  if(!currentDog) return;
   liked[currentDog.id] = (liked[currentDog.id] || 0) + 1;
   likesCount.textContent = `${liked[currentDog.id]} likes`;
-};
+});
 
-searchInput.oninput = () => {
+// --- Search ---
+searchInput.addEventListener("input", () => {
   const q = searchInput.value.toLowerCase();
   renderDogs(memes.filter(d =>
-    d.title.toLowerCase().includes(q) ||
-    d.caption.toLowerCase().includes(q)
+    d.title.toLowerCase().includes(q) || d.caption.toLowerCase().includes(q)
   ));
-};
+});
 
+// --- Initial Render ---
 renderCategories();
 renderDogs(memes);
 pickDogOfDay();
