@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DogPic.fun — Wag, Play, Repeat</title>
+
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
+
+<style>
+  body { overflow-x:hidden; font-family: 'Inter', sans-serif; }
+  .fade-in { animation: fadeIn .4s ease both; }
+  @keyframes fadeIn { from { opacity:0; transform: translateY(6px);} to {opacity:1; transform:none;} }
+
+  /* Modal */
+  .modal-bg {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.6);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+  }
+
+  /* Custom scrollbar */
+  ::-webkit-scrollbar { width: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background-color: rgba(100,100,100,0.3); border-radius: 10px; }
+</style>
+</head>
+
+<body class="min-h-screen bg-gradient-to-b from-gray-50 to-gray-100 text-gray-900 dark:from-gray-900 dark:to-gray-800 dark:text-gray-100 transition-colors duration-300">
+
+<!-- Header -->
+<header class="sticky top-0 z-50 bg-white dark:bg-gray-900/90 backdrop-blur-md border-b border-gray-200 dark:border-gray-700">
+  <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="flex items-center justify-between py-4">
+      <a href="#" class="flex items-center gap-3">
+        <div class="rounded-full bg-blue-600 text-white w-12 h-12 flex items-center justify-center text-2xl">🐶</div>
+        <div>
+          <h1 class="text-2xl font-extrabold tracking-tight">DogPic.fun</h1>
+          <p class="text-sm text-gray-500 dark:text-gray-400">Wag, Play, Repeat.</p>
+        </div>
+      </a>
+
+      <div class="flex-1 px-6 hidden md:flex">
+        <input id="searchInput" type="text" placeholder="Search dogs..."
+          class="w-full px-5 py-3 rounded-full border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder-gray-400 dark:placeholder-gray-500 transition" />
+      </div>
+
+      <div class="flex items-center gap-4">
+        <a href="#" class="text-sm font-medium text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-500">Login</a>
+        <a href="#" class="px-4 py-2 rounded-full bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700 transition">Sign Up</a>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- Main Content -->
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+    <!-- Left/Main -->
+    <main class="lg:col-span-8">
+      <!-- Categories -->
+      <div class="mb-6">
+        <h3 class="font-bold mb-3 text-lg">Categories</h3>
+        <div id="categoryScroll" class="flex flex-wrap gap-3"></div>
+      </div>
+
+      <!-- Dogs Header -->
+      <div class="flex items-center justify-between mb-6">
+        <h3 class="text-3xl font-bold">Dogs</h3>
+        <div class="text-sm text-gray-500 dark:text-gray-400">Showing <span id="currentLabel">All</span></div>
+      </div>
+
+      <!-- Dog Grid -->
+      <div id="memeGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"></div>
+    </main>
+
+    <!-- Right Sidebar -->
+    <aside class="lg:col-span-4 hidden lg:block space-y-6">
+      <!-- Dog of the Day -->
+      <div class="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl p-6">
+        <h3 class="font-bold text-xl mb-3">Dog of the Day</h3>
+        <div id="dogOfDay" class="rounded-2xl overflow-hidden border border-gray-200 dark:border-gray-700"></div>
+      </div>
+
+      <!-- Sponsored -->
+      <div class="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl p-6">
+        <h3 class="font-bold text-xl mb-3">Sponsored</h3>
+        <div class="h-48 rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 flex items-center justify-center">
+          <p class="text-sm text-gray-500 dark:text-gray-400 text-center">
+            Your sponsored ad goes here.
+          </p>
+        </div>
+      </div>
+
+      <!-- Announcements -->
+      <div class="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl p-6">
+        <h3 class="font-bold text-xl mb-3">Announcements</h3>
+        <div class="space-y-3">
+          <div class="p-4 bg-gray-50 dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700">
+            <p class="text-sm">🐾 New dog breeds added weekly!</p>
+          </div>
+          <div class="p-4 bg-gray-50 dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700">
+            <p class="text-sm">📣 Join our community on Discord.</p>
+          </div>
+          <div class="p-4 bg-gray-50 dark:bg-gray-900 rounded-xl border border-gray-200 dark:border-gray-700">
+            <p class="text-sm">✨ Check out featured dogs every day.</p>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<!-- Modal -->
+<div id="modal" class="modal-bg">
+  <div class="bg-white dark:bg-gray-900 rounded-3xl shadow-2xl max-w-3xl w-full overflow-hidden">
+    <div class="flex justify-between items-center p-4 border-b border-gray-200 dark:border-gray-700">
+      <div class="flex items-center gap-3">
+        <span id="modalTitle" class="font-bold text-xl"></span>
+      </div>
+      <button id="modalClose" class="text-gray-500 hover:text-gray-900 dark:hover:text-white">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+    </div>
+    <div class="p-4">
+      <img id="modalImage" class="w-full h-96 object-cover rounded-xl mb-4" alt="Dog preview">
+      <div class="flex justify-between mb-4 text-gray-500 dark:text-gray-400 text-sm">
+        <div><strong>Age:</strong> <span id="modalAge"></span></div>
+        <div><strong>Posted:</strong> <span id="modalDate"></span></div>
+      </div>
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <button id="likeBtn" class="px-5 py-2 rounded-full bg-blue-600 text-white font-semibold hover:bg-blue-700 transition">
+            <i class="fa-regular fa-heart"></i> Like
+          </button>
+          <button id="shareBtn" class="px-5 py-2 rounded-full bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-100 hover:bg-gray-300 dark:hover:bg-gray-600 transition">
+            <i class="fa-solid fa-share-nodes"></i> Share
+          </button>
+        </div>
+        <span id="likesCount" class="text-sm text-gray-500 dark:text-gray-400">0 likes</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// JS remains the same
+const memeGrid = document.getElementById('memeGrid');
+const categoryScroll = document.getElementById('categoryScroll');
+const searchInput = document.getElementById('searchInput');
+const currentLabel = document.getElementById('currentLabel');
+const dogOfDay = document.getElementById('dogOfDay');
+
+const modal = document.getElementById('modal');
+const modalTitle = document.getElementById('modalTitle');
+const modalImage = document.getElementById('modalImage');
+const modalClose = document.getElementById('modalClose');
+const likeBtn = document.getElementById('likeBtn');
+const shareBtn = document.getElementById('shareBtn');
+const likesCount = document.getElementById('likesCount');
+const modalAge = document.getElementById('modalAge');
+const modalDate = document.getElementById('modalDate');
+
+let categories = ["All", "Puppies", "Working Dogs", "Small Breeds", "Big Dogs"];
+let memes = [];
+let currentCategory = "All";
+let liked = {};
+let currentDog = null;
+
+function renderCategories(){
+  categoryScroll.innerHTML = '';
+  categories.forEach(cat => {
+    const btn = document.createElement('button');
+    btn.textContent = cat;
+    btn.className = `px-4 py-2 rounded-full font-medium border transition ${
+      cat === currentCategory
+        ? 'bg-blue-600 text-white border-blue-600 shadow-md'
+        : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-900 hover:border-gray-300'
+    }`;
+    btn.addEventListener('click', () => {
+      currentCategory = cat;
+      currentLabel.textContent = cat;
+      renderCategories();
+      renderMemes(memes);
+    });
+    categoryScroll.appendChild(btn);
+  });
+}
+
+function createCard(m){
+  const card = document.createElement('div');
+  card.className = "bg-white dark:bg-gray-800 rounded-2xl shadow-lg overflow-hidden fade-in hover:-translate-y-1 hover:shadow-2xl transform transition cursor-pointer";
+  card.innerHTML = `
+    <img src="${m.image}" alt="${m.title}" class="w-full h-56 object-cover">
+    <div class="p-4">
+      <p class="font-semibold text-lg">${m.title}</p>
+      <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">${m.caption || ''}</p>
+    </div>
+  `;
+  card.addEventListener('click', () => openModal(m));
+  return card;
+}
+
+function renderMemes(list){
+  memeGrid.innerHTML = '';
+  list.forEach(m => {
+    if(currentCategory !== "All" && m.category !== currentCategory) return;
+    memeGrid.appendChild(createCard(m));
+  });
+}
+
+function pickDogOfDay(){
+  const today = new Date();
+  const seed = today.getFullYear() + today.getMonth() + today.getDate();
+  const index = seed % memes.length;
+  const dog = memes[index];
+
+  dogOfDay.innerHTML = `
+    <img src="${dog.image}" alt="${dog.title}" class="w-full h-64 object-cover">
+    <div class="p-4">
+      <p class="font-bold text-lg">${dog.title}</p>
+      <p class="text-sm text-gray-500 dark:text-gray-400 mt-1">${dog.caption}</p>
+      <span class="text-xs text-gray-400">Category: ${dog.category}</span>
+    </div>
+  `;
+}
+
+function openModal(dog){
+  currentDog = dog;
+  modalTitle.textContent = dog.title;
+  modalImage.src = dog.image;
+  modalAge.textContent = dog.age;
+  modalDate.textContent = dog.datePosted;
+  likesCount.textContent = `${liked[dog.id] || 0} likes`;
+  modal.style.display = "flex";
+}
+
+function closeModal(){ modal.style.display = "none"; currentDog = null; }
+
+modalClose.addEventListener('click', closeModal);
+modal.addEventListener('click', e => { if(e.target === modal) closeModal(); });
+
+likeBtn.addEventListener('click', () => {
+  if(!currentDog) return;
+  liked[currentDog.id] = (liked[currentDog.id] || 0) + 1;
+  likesCount.textContent = `${liked[currentDog.id]} likes`;
+});
+
+shareBtn.addEventListener('click', async () => {
+  if(!currentDog) return;
+  const shareData = { title: currentDog.title, text: currentDog.caption, url: window.location.href };
+  try { await navigator.share(shareData); } catch(err){ alert("Share not supported on this device."); }
+});
+
+// Sample Data
+memes = [
+  {id:1, title:"Golden Retriever", caption:"Friendly and loyal", category:"Working Dogs", age:"2 years", datePosted:"2024-10-01", image:"https://placedog.net/400/300"},
+  {id:2, title:"Puppy Playtime", caption:"Too cute to handle", category:"Puppies", age:"3 months", datePosted:"2024-10-02", image:"https://placedog.net/401/300"},
+  {id:3, title:"French Bulldog", caption:"Small but mighty", category:"Small Breeds", age:"1 year", datePosted:"2024-10-03", image:"https://placedog.net/402/300"},
+  {id:4, title:"Great Dane", caption:"Gentle giant", category:"Big Dogs", age:"4 years", datePosted:"2024-10-04", image:"https://placedog.net/403/300"},
+  {id:5, title:"Labrador Retriever", caption:"Energetic and friendly", category:"Working Dogs", age:"2 years", datePosted:"2024-10-05", image:"https://placedog.net/404/300"},
+  {id:6, title:"Aston", caption:"Golden Retriever Puppy", category:"Puppies", age:"6 months", datePosted:"2026-01-23", image:"https://i.postimg.cc/tJN4CJ7Q/IMG-9023.jpg"}
+];
+
+renderCategories();
+renderMemes(memes);
+pickDogOfDay();
+
+searchInput.addEventListener('input', () => {
+  const q = searchInput.value.toLowerCase();
+  renderMemes(memes.filter(m => m.title.toLowerCase().includes(q) || (m.caption || '').toLowerCase().includes(q)));
+});
+</script>
+
+</body>
+</html>
