@@ -1,3 +1,4 @@
+// dog.js
 const dogs = [
   {id:1, title:"Golden Retriever", caption:"Friendly and loyal", category:"Working Dogs", age:"2 years", datePosted:"2024-10-01", image:"https://placedog.net/400/300"},
   {id:2, title:"Labrador Retriever", caption:"Always ready to play", category:"Working Dogs", age:"3 years", datePosted:"2024-10-02", image:"https://placedog.net/401/300"},
@@ -21,17 +22,5 @@ const dogs = [
   {id:17, title:"Saint Bernard", caption:"Drool included", category:"Big Dogs", age:"6 years", datePosted:"2024-10-17", image:"https://placedog.net/416/300"},
   {id:18, title:"Mastiff", caption:"Living couch guardian", category:"Big Dogs", age:"4 years", datePosted:"2024-10-18", image:"https://placedog.net/417/300"},
   {id:19, title:"Rottweiler", caption:"Big softie at heart", category:"Big Dogs", age:"5 years", datePosted:"2024-10-19", image:"https://placedog.net/418/300"},
-  {id:20, title:"Bernese Mountain Dog", caption:"Gentle floof giant", category:"Big Dogs", age:"3 years", datePosted:"2024-10-20", image:"https://placedog.net/419/300"},
-
-  {id:21, title:"Dalmatian", caption:"Spots and sass", category:"Working Dogs", age:"2 years", datePosted:"2024-10-21", image:"https://placedog.net/420/300"},
-  {id:22, title:"Australian Shepherd", caption:"Needs five jobs minimum", category:"Working Dogs", age:"3 years", datePosted:"2024-10-22", image:"https://placedog.net/421/300"},
-  {id:23, title:"Samoyed", caption:"Smiling cloud", category:"Working Dogs", age:"4 years", datePosted:"2024-10-23", image:"https://placedog.net/422/300"},
-  {id:24, title:"Doberman", caption:"Elegant and alert", category:"Working Dogs", age:"3 years", datePosted:"2024-10-24", image:"https://placedog.net/423/300"},
-  {id:25, title:"Newfoundland", caption:"Certified water rescue floof", category:"Big Dogs", age:"6 years", datePosted:"2024-10-25", image:"https://placedog.net/424/300"},
-
-  {id:26, title:"Basset Hound", caption:"Ears for days", category:"Small Breeds", age:"5 years", datePosted:"2024-10-26", image:"https://placedog.net/425/300"},
-  {id:27, title:"Mini Schnauzer", caption:"Beard included", category:"Small Breeds", age:"3 years", datePosted:"2024-10-27", image:"https://placedog.net/426/300"},
-  {id:28, title:"Akita", caption:"Quiet confidence", category:"Working Dogs", age:"4 years", datePosted:"2024-10-28", image:"https://placedog.net/427/300"},
-  {id:29, title:"Boxer", caption:"Forever a puppy", category:"Big Dogs", age:"3 years", datePosted:"2024-10-29", image:"https://placedog.net/428/300"},
-  {id:30, title:"Puppy Pile", caption:"Maximum cuddle capacity", category:"Puppies", age:"2 months", datePosted:"2024-10-30", image:"https://placedog.net/429/300"}
+  {id:20, title:"Bernese Mountain Dog", caption:"Gentle floof giant", category:"Big Dogs", age:"3 years", datePosted:"2024-10-20", image:"https://placedog.net/419/300"}
 ];
