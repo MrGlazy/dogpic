@@ -15,9 +15,9 @@ export const CONFIG = {
   // Each slot id comes from AdSense → Ads → By ad unit → Display ads.
   adsenseClient: "ca-pub-9238066736593356",
   adSlots: {
-    feed: "",    // shown after every 6th post in the feed
-    sidebar: "", // desktop sidebar
-    post: "",    // under a single post
+    feed: "8098512986",    // shown after every 6th post in the feed
+    sidebar: "8098512986", // desktop sidebar
+    post: "8098512986",    // under a single post
   },
 
   // Feed: an ad (or a house promo) after every N posts.
