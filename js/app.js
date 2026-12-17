@@ -1,0 +1,723 @@
+// js/app.js
+// DogPic single-page app. Routes live in the URL hash: #/, #/p/12, #/u/name, #/breed/Corgi …
+import { CONFIG } from "./config.js";
+import { createStore } from "./store.js";
+import { BREEDS, POPULAR_BREEDS } from "./breeds.js";
+import { $, esc, timeAgo, avatar, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js";
+import { todayChallenge, challengeFor } from "./challenge.js";
+import { computeBadges } from "./badges.js";
+import { adSlot, initAds } from "./ads.js";
+
+const PAGE_SIZE = 12;
+const view = $("#view");
+const enc = encodeURIComponent;
+const go = path => { location.hash = "#/" + path; };
+const loading = `<div class="loading" role="status"><span class="spinner"></span>Fetching pups…</div>`;
+const postUrl = id => `${CONFIG.siteUrl}/#/p/${id}`;
+// Shown in place of any photo that fails to load.
+const BROKEN_IMG = "data:image/svg+xml," + encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#ffe8dc"/>` +
+  `<g fill="#f6b796"><ellipse cx="50" cy="60" rx="12" ry="9.5"/><ellipse cx="35" cy="47" rx="5" ry="6.5"/>` +
+  `<ellipse cx="44" cy="38" rx="5" ry="6.5"/><ellipse cx="56" cy="38" rx="5" ry="6.5"/><ellipse cx="65" cy="47" rx="5" ry="6.5"/></g></svg>`);
+const DEFAULT_TITLE = "DogPic · Share your dog with the world";
+
+let store;
+let me = null;
+let renderId = 0; // bumps on each page render so slow, outdated loads don't overwrite the page
+let feedState = null;
+let feedObserver = null;
+
+boot();
+
+async function boot() {
+  // Broken image → friendly placeholder instead of a broken icon.
+  document.addEventListener("error", e => {
+    const img = e.target;
+    if (img.tagName === "IMG" && img.src !== BROKEN_IMG) img.src = BROKEN_IMG;
+  }, true);
+  initAds();
+  try {
+    store = await createStore();
+    await store.init();
+    me = await store.getSession();
+  } catch (e) {
+    console.error(e);
+    view.innerHTML = errorBox("We couldn't connect to DogPic. Please refresh in a moment.");
+    return;
+  }
+  if (store.mode === "demo") $("#demoBanner").hidden = false;
+  const visits = checkIn();
+  $("#streakPill").textContent = `🔥 ${visits.streak}`;
+  $("#streakPill").title = `${visits.streak}-day visit streak (best ${visits.best}). Come back tomorrow!`;
+  renderUserSlot();
+  $("#searchForm").addEventListener("submit", e => {
+    e.preventDefault();
+    const q = $("#searchInput").value.trim();
+    go(q ? "search/" + enc(q) : "");
+  });
+  renderSidebar();
+  window.addEventListener("hashchange", route);
+  route();
+}
+
+async function route() {
+  const [page = "", arg = ""] = location.hash.replace(/^#\/?/, "").split("/").map(s => {
+    try { return decodeURIComponent(s); } catch { return s; }
+  });
+  feedObserver?.disconnect();
+  window.scrollTo(0, 0);
+  document.title = DEFAULT_TITLE;
+  setActiveNav(page);
+  if (me?.needsUsername && page !== "login") return go("login");
+  try {
+    switch (page) {
+      case "breed": return await renderFeed({ breed: arg });
+      case "search": return await renderFeed({ q: arg });
+      case "p": return await renderPost(arg);
+      case "u": return await renderProfile(arg);
+      case "new": return renderUpload();
+      case "challenge": return await renderChallenge();
+      case "top": return await renderLeaderboard();
+      case "login": return renderLogin();
+      default: return await renderFeed({});
+    }
+  } catch (e) {
+    console.error(e);
+    view.innerHTML = errorBox(e.message || "Something went wrong.");
+  }
+}
+
+function setActiveNav(page) {
+  const key = { "": "feed", breed: "feed", search: "feed", new: "new", challenge: "challenge", top: "top", login: "me", u: "me" }[page];
+  document.querySelectorAll("[data-nav]").forEach(a => {
+    if (a.dataset.nav === key) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  });
+}
+
+function renderUserSlot() {
+  const slot = $("#userSlot");
+  if (me?.username) {
+    slot.innerHTML = `<a class="me-link" href="#/u/${enc(me.username)}" title="Your profile">${avatar(me.username, 34)}</a>`;
+    $("#navMe").href = `#/u/${enc(me.username)}`;
+  } else {
+    slot.innerHTML = `<a class="btn ghost" href="#/login">Log in</a>`;
+    $("#navMe").href = "#/login";
+  }
+}
+
+function needLogin() {
+  sessionStorage.setItem("dp_after", location.hash || "#/");
+  toast("Log in first. It only takes a few seconds 🐶");
+  go("login");
+}
+
+function errorBox(msg) {
+  return `<section class="card center"><p class="big-emoji">🐕</p><p>${esc(msg)}</p><a class="btn" href="#/">Back to the feed</a></section>`;
+}
+
+// ---------- Dialog ----------
+function ask({ title, html = "", actions }) {
+  const d = $("#dlg");
+  d.innerHTML = `<form method="dialog" class="dlg"><h2>${esc(title)}</h2>${html}
+    <div class="dlg-actions">${actions.map(a =>
+      `<button value="${esc(a.value)}" class="btn ${a.kind || ""}">${esc(a.label)}</button>`).join("")}</div></form>`;
+  d.returnValue = "";
+  d.showModal();
+  return new Promise(resolve => d.addEventListener("close", () =>
+    resolve({ value: d.returnValue, form: d.querySelector("form") }), { once: true }));
+}
+
+// ---------- Sidebar (desktop) ----------
+async function renderSidebar() {
+  const side = $("#sidebar");
+  const c = todayChallenge();
+  side.innerHTML = `
+    <section class="card side-card">
+      <h2>🏅 Dog of the Day</h2>
+      <div id="dotd">${loading}</div>
+    </section>
+    <section class="card side-card challenge-card">
+      <h2>🎯 Today's challenge</h2>
+      <p class="challenge-theme">${c.emoji} ${esc(c.theme)}</p>
+      <p class="muted">${esc(c.hint)} The most-liked entry is crowned tomorrow.</p>
+      <a class="btn primary block" href="#/new">Enter the challenge</a>
+    </section>
+    <div id="sideAd"></div>
+    <footer class="side-foot">
+      <a href="about.html">About</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a>
+      <p>© ${new Date().getFullYear()} DogPic.net</p>
+    </footer>`;
+  $("#sideAd").append(adSlot("sidebar"));
+  try {
+    const dog = await dogOfTheDay();
+    $("#dotd").innerHTML = dog
+      ? `<a href="#/p/${enc(dog.id)}" class="dotd">
+          <img src="${esc(dog.image)}" alt="${esc(dog.dogName)}, a ${esc(dog.breed)}">
+          <strong>${esc(dog.dogName)}</strong>
+          <span class="muted">${esc(dog.breed)} · ❤️ ${dog.likes} · @${esc(dog.username)}</span></a>`
+      : `<p class="muted">No pups yet. Yours could be the first!</p>`;
+  } catch {
+    $("#dotd").innerHTML = `<p class="muted">Couldn't load right now.</p>`;
+  }
+}
+
+// Yesterday's most-liked post; falls back to this week's, then all-time.
+async function dogOfTheDay() {
+  const [y] = await store.listPosts({ sort: "top", since: utcDayStart(-1), until: utcDayStart(0), limit: 1 });
+  if (y) return y;
+  const [w] = await store.listPosts({ sort: "top", since: utcDayStart(-7), limit: 1 });
+  if (w) return w;
+  const [any] = await store.listPosts({ sort: "top", limit: 1 });
+  return any;
+}
+
+// ---------- Post card ----------
+function postCard(p, liked, { big = false } = {}) {
+  const a = document.createElement("article");
+  a.className = "card post" + (big ? " big" : "");
+  const img = `<img src="${esc(p.image)}" alt="${esc(p.dogName)}, a ${esc(p.breed)}" loading="lazy">`;
+  const ch = p.challengeDate ? challengeFor(p.challengeDate) : null;
+  a.innerHTML = `
+    <header class="post-head">
+      <a class="user" href="#/u/${enc(p.username)}">${avatar(p.username)}<span>${esc(p.username)}</span></a>
+      <time datetime="${esc(p.createdAt)}">${timeAgo(p.createdAt)}</time>
+      <button class="icon-btn more-btn" aria-label="More options for this post">⋯</button>
+    </header>
+    ${big ? `<div class="post-img" title="Double-tap to like">${img}</div>` : `<a class="post-img" href="#/p/${enc(p.id)}">${img}</a>`}
+    <div class="post-actions">
+      <button class="act like-btn${liked ? " on" : ""}" aria-pressed="${liked}" aria-label="Like">
+        <span class="heart">${liked ? "❤️" : "🤍"}</span><span class="n">${p.likes}</span></button>
+      <a class="act" href="#/p/${enc(p.id)}" aria-label="Comments">💬 <span class="c-n">${p.comments}</span></a>
+      <button class="act share-btn" aria-label="Share">📤 Share</button>
+    </div>
+    <div class="post-body">
+      <p class="post-title"><strong>${esc(p.dogName)}</strong>
+        <a class="tag" href="#/breed/${enc(p.breed)}">${esc(p.breed)}</a>
+        ${ch ? `<a class="tag challenge-tag" href="#/challenge" title="Challenge entry">${ch.emoji} ${esc(ch.theme)}</a>` : ""}</p>
+      ${p.caption ? `<p class="caption">${esc(p.caption)}</p>` : ""}
+    </div>`;
+  const likeBtn = a.querySelector(".like-btn");
+  likeBtn.onclick = () => toggleLike(likeBtn, p);
+  if (big) a.querySelector(".post-img").ondblclick = () => { if (!likeBtn.classList.contains("on")) toggleLike(likeBtn, p); };
+  a.querySelector(".share-btn").onclick = () => share(p);
+  a.querySelector(".more-btn").onclick = () => postMenu(p, a);
+  return a;
+}
+
+async function toggleLike(btn, p) {
+  if (!me?.username) return needLogin();
+  if (btn.dataset.busy) return;
+  btn.dataset.busy = "1";
+  const was = btn.classList.contains("on");
+  const n = +btn.querySelector(".n").textContent;
+  setLike(btn, !was, n + (was ? -1 : 1));
+  try {
+    await store.toggleLike(p.id, was);
+  } catch (e) {
+    setLike(btn, was, n);
+    toast(e.message);
+  } finally {
+    delete btn.dataset.busy;
+  }
+}
+
+function setLike(btn, on, n) {
+  btn.classList.toggle("on", on);
+  btn.setAttribute("aria-pressed", on);
+  btn.querySelector(".heart").textContent = on ? "❤️" : "🤍";
+  btn.querySelector(".n").textContent = Math.max(0, n);
+  if (on) { btn.classList.remove("pop"); void btn.offsetWidth; btn.classList.add("pop"); }
+}
+
+async function share(p) {
+  const url = postUrl(p.id);
+  const text = `Meet ${p.dogName} the ${p.breed} on DogPic 🐶`;
+  if (navigator.share) {
+    try { await navigator.share({ title: text, text, url }); } catch { /* user cancelled */ }
+  } else {
+    await copyText(url);
+  }
+}
+
+async function postMenu(p, card) {
+  const mine = me && me.id === p.userId;
+  const actions = [{ label: "Copy link", value: "copy" }];
+  actions.push(mine ? { label: "Delete post", value: "delete", kind: "danger" } : { label: "Report", value: "report", kind: "danger" });
+  actions.push({ label: "Cancel", value: "" });
+  const { value } = await ask({ title: `${p.dogName} the ${p.breed}`, actions });
+
+  if (value === "copy") await copyText(postUrl(p.id));
+
+  if (value === "delete") {
+    const r = await ask({
+      title: "Delete this post?",
+      html: `<p>This can't be undone.</p>`,
+      actions: [{ label: "Delete", value: "yes", kind: "danger" }, { label: "Keep it", value: "" }],
+    });
+    if (r.value !== "yes") return;
+    try {
+      await store.deletePost(p);
+      toast("Post deleted");
+      if (location.hash.startsWith("#/p/")) go(""); else card.remove();
+    } catch (e) { toast(e.message); }
+  }
+
+  if (value === "report") {
+    if (!me?.username) return needLogin();
+    const r = await ask({
+      title: "Report this post",
+      html: `<label>What's wrong?<select name="reason">
+        <option>Not a dog</option><option>Animal cruelty</option><option>Spam or scam</option>
+        <option>Offensive content</option><option>Stolen photo</option><option>Something else</option></select></label>`,
+      actions: [{ label: "Send report", value: "send", kind: "danger" }, { label: "Cancel", value: "" }],
+    });
+    if (r.value !== "send") return;
+    try {
+      await store.report(p.id, r.form.elements.reason.value);
+      toast("Thanks. We'll take a look.");
+    } catch (e) { toast(e.message); }
+  }
+}
+
+function thumbGrid(posts) {
+  return posts.map(p => `<a class="thumb" href="#/p/${enc(p.id)}">
+    <img src="${esc(p.image)}" alt="${esc(p.dogName)}, a ${esc(p.breed)}" loading="lazy">
+    <span>❤️ ${p.likes}</span></a>`).join("");
+}
+
+// ---------- Feed ----------
+async function renderFeed({ breed = "", q = "" }) {
+  const t = ++renderId;
+  const sort = sessionStorage.getItem("dp_sort") || "new";
+  const c = todayChallenge();
+  $("#searchInput").value = q;
+  if (breed) document.title = `${breed} pictures · DogPic`;
+  const title = breed ? `${breed} pics` : q ? `Results for “${q}”` : "Fresh dog pics";
+  view.innerHTML = `
+    <a class="card challenge-strip mobile-only" href="#/challenge">
+      <span>${c.emoji} Today's challenge: <strong>${esc(c.theme)}</strong></span><span class="go">Enter →</span></a>
+    <div class="feed-head">
+      <h1>${esc(title)}</h1>
+      <div class="chips" aria-label="Filter by breed">
+        <a class="chip${!breed ? " on" : ""}" href="#/">All dogs</a>
+        ${POPULAR_BREEDS.map(b => `<a class="chip${b === breed ? " on" : ""}" href="#/breed/${enc(b)}">${esc(b)}</a>`).join("")}
+        <select id="breedSelect" class="chip chip-select" aria-label="More breeds">
+          <option value="">More breeds…</option>
+          ${BREEDS.map(b => `<option${b === breed ? " selected" : ""}>${esc(b)}</option>`).join("")}
+        </select>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Sort">
+        ${[["new", "🆕 New"], ["week", "🔥 Top this week"], ["all", "🏆 All-time"]].map(([k, l]) =>
+          `<button role="tab" data-sort="${k}" aria-selected="${k === sort}">${l}</button>`).join("")}
+      </div>
+    </div>
+    <div id="feed" class="feed"></div>
+    <div id="feedMore" class="more"></div>`;
+  $("#breedSelect").onchange = e => go(e.target.value ? "breed/" + enc(e.target.value) : "");
+  view.querySelectorAll("[data-sort]").forEach(b => {
+    b.onclick = () => { sessionStorage.setItem("dp_sort", b.dataset.sort); feedObserver?.disconnect(); renderFeed({ breed, q }); };
+  });
+  feedState = { t, breed, q, sort, offset: 0, count: 0, done: false, loading: false };
+  feedObserver = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) loadMore(); }, { rootMargin: "800px" });
+  feedObserver.observe($("#feedMore"));
+  await loadMore();
+}
+
+async function loadMore() {
+  const s = feedState;
+  if (!s || s.loading || s.done || s.t !== renderId) return;
+  s.loading = true;
+  $("#feedMore").innerHTML = loading;
+  try {
+    const posts = await store.listPosts({
+      breed: s.breed, q: s.q,
+      sort: s.sort === "new" ? "new" : "top",
+      since: s.sort === "week" ? utcDayStart(-7) : null,
+      limit: PAGE_SIZE, offset: s.offset,
+    });
+    const liked = await store.likedSet(posts.map(p => p.id));
+    if (s !== feedState || s.t !== renderId) return;
+    const feed = $("#feed");
+    for (const p of posts) {
+      feed.append(postCard(p, liked.has(p.id)));
+      if (++s.count % CONFIG.adEvery === 0) feed.append(adSlot("feed"));
+    }
+    s.offset += posts.length;
+    s.done = posts.length < PAGE_SIZE;
+    if (!s.count) {
+      feed.innerHTML = `<section class="card center empty">
+        <p class="big-emoji">🐶</p>
+        <p>${s.q || s.breed ? "No pups match that yet." : "No pups here yet."} Be the first to share one!</p>
+        <a class="btn primary" href="#/new">Share a dog pic</a></section>`;
+    }
+    $("#feedMore").innerHTML = s.done && s.count > PAGE_SIZE ? `<p class="muted">You've seen every pup 🐾 Come back tomorrow for more!</p>` : "";
+  } catch (e) {
+    $("#feedMore").innerHTML = `<p class="muted">${esc(e.message)}</p>`;
+    s.done = true;
+  } finally {
+    s.loading = false;
+  }
+  // Short page? Keep filling until the screen is full.
+  if (!s.done && s === feedState) {
+    requestAnimationFrame(() => {
+      const r = $("#feedMore")?.getBoundingClientRect();
+      if (r && r.top < innerHeight + 800) loadMore();
+    });
+  }
+}
+
+// ---------- Single post ----------
+async function renderPost(id) {
+  const t = ++renderId;
+  view.innerHTML = loading;
+  const p = await store.getPost(id);
+  if (t !== renderId) return;
+  if (!p) { view.innerHTML = errorBox("This pup has wandered off. The post doesn't exist anymore."); return; }
+  const liked = (await store.likedSet([p.id])).has(p.id);
+  if (t !== renderId) return;
+  document.title = `${p.dogName} the ${p.breed} · DogPic`;
+  view.innerHTML = `
+    <a class="back" href="#/">← Back to the feed</a>
+    <div id="postSlot"></div>
+    <section class="card comments">
+      <h2>Comments</h2>
+      <ul id="commentList" class="comment-list">${loading}</ul>
+      ${me?.username
+        ? `<form id="commentForm" class="comment-form">
+            <input name="body" maxlength="500" required autocomplete="off" aria-label="Write a comment"
+              placeholder="Say something nice about ${esc(p.dogName)}…">
+            <button class="btn primary">Send</button></form>`
+        : `<p class="muted"><a href="#/login" id="loginToComment">Log in</a> to comment.</p>`}
+    </section>
+    <div id="postAd"></div>
+    <section class="more-breed"><h2>More ${esc(p.breed)} pics</h2><div id="moreBreed" class="grid"></div></section>`;
+  const card = postCard(p, liked, { big: true });
+  $("#postSlot").append(card);
+  $("#postAd").append(adSlot("post"));
+  $("#loginToComment")?.addEventListener("click", () => sessionStorage.setItem("dp_after", location.hash));
+
+  const form = $("#commentForm");
+  if (form) form.onsubmit = async e => {
+    e.preventDefault();
+    const btn = form.querySelector("button");
+    btn.disabled = true;
+    try {
+      const c = await store.addComment(p.id, form.body.value);
+      const ul = $("#commentList");
+      ul.querySelector(".empty-c")?.remove();
+      ul.append(commentItem(c, p));
+      form.reset();
+      const n = card.querySelector(".c-n");
+      n.textContent = +n.textContent + 1;
+    } catch (err) { toast(err.message); }
+    btn.disabled = false;
+  };
+
+  const [comments, more] = await Promise.all([
+    store.listComments(p.id),
+    store.listPosts({ breed: p.breed, sort: "top", limit: 7 }),
+  ]);
+  if (t !== renderId) return;
+  const ul = $("#commentList");
+  ul.innerHTML = comments.length ? "" : `<li class="muted empty-c">No comments yet. Be the first!</li>`;
+  comments.forEach(c => ul.append(commentItem(c, p)));
+  const others = more.filter(x => x.id !== p.id).slice(0, 6);
+  if (others.length) $("#moreBreed").innerHTML = thumbGrid(others);
+  else $(".more-breed").remove();
+}
+
+function commentItem(c, p) {
+  const li = document.createElement("li");
+  li.innerHTML = `${avatar(c.username, 30)}
+    <div class="c-body"><a href="#/u/${enc(c.username)}"><strong>${esc(c.username)}</strong></a>
+      <span class="muted small">${timeAgo(c.createdAt)}</span><p>${esc(c.body)}</p></div>`;
+  if (me && (me.id === c.userId || me.id === p.userId)) {
+    const del = document.createElement("button");
+    del.className = "icon-btn";
+    del.setAttribute("aria-label", "Delete comment");
+    del.textContent = "✕";
+    del.onclick = async () => {
+      try { await store.deleteComment(c.id); li.remove(); } catch (e) { toast(e.message); }
+    };
+    li.append(del);
+  }
+  return li;
+}
+
+// ---------- Profile ----------
+async function renderProfile(username) {
+  const t = ++renderId;
+  view.innerHTML = loading;
+  const prof = await store.getProfile(username);
+  if (t !== renderId) return;
+  if (!prof) { view.innerHTML = errorBox("We couldn't find anyone with that name."); return; }
+  const { user, stats } = prof;
+  const badges = computeBadges(stats);
+  const earned = badges.filter(b => b.earned);
+  const isMe = me?.id === user.id;
+  document.title = `@${user.username} · DogPic`;
+  view.innerHTML = `
+    <section class="card profile-head">
+      ${avatar(user.username, 76)}
+      <div class="ph-main">
+        <h1>@${esc(user.username)}</h1>
+        <p class="muted">Joined ${new Date(user.createdAt).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</p>
+        <p class="badge-row" aria-label="Badges earned">${earned.map(b => `<span title="${esc(b.name)}">${b.emoji}</span>`).join("")}</p>
+      </div>
+      <div class="ph-actions">
+        <button id="shareProfile" class="btn small">📤 Share</button>
+        ${isMe ? `<button id="signOut" class="btn small ghost">Log out</button>` : ""}
+      </div>
+    </section>
+    <section class="stats">
+      ${[["Posts", stats.posts], ["Likes", stats.likes], ["Comments", stats.comments], ["Best streak", `${stats.bestStreak}d`]]
+        .map(([l, v]) => `<div class="card stat"><strong>${v}</strong><span>${l}</span></div>`).join("")}
+    </section>
+    <section class="card">
+      <h2>Badges <span class="muted">${earned.length}/${badges.length}</span></h2>
+      <div class="badges">${badges.map(b => `
+        <div class="badge${b.earned ? " earned" : ""}">
+          <span class="b-emoji" aria-hidden="true">${b.emoji}</span>
+          <strong>${esc(b.name)}</strong>
+          <span class="muted small">${esc(b.desc)}</span>
+          ${b.earned ? `<span class="small got">Unlocked</span>`
+            : `<span class="bar"><span style="width:${Math.round(b.progress * 100)}%"></span></span>
+               <span class="muted small">${b.current} / ${b.goal}</span>`}
+        </div>`).join("")}</div>
+    </section>
+    <h2>${isMe ? "Your pups" : `@${esc(user.username)}'s pups`}</h2>
+    <div id="userGrid" class="grid">${loading}</div>`;
+  $("#shareProfile").onclick = () => copyText(`${CONFIG.siteUrl}/#/u/${enc(user.username)}`);
+  $("#signOut")?.addEventListener("click", async () => {
+    await store.signOut();
+    me = null;
+    renderUserSlot();
+    toast("Logged out. See you tomorrow! 👋");
+    go("");
+  });
+  const posts = await store.listPosts({ userId: user.id, limit: 60 });
+  if (t !== renderId) return;
+  $("#userGrid").innerHTML = posts.length ? thumbGrid(posts)
+    : `<p class="muted">No posts yet.${isMe ? ` <a href="#/new">Share your first pup →</a>` : ""}</p>`;
+}
+
+// ---------- Upload ----------
+function renderUpload() {
+  ++renderId;
+  document.title = "Share a dog pic · DogPic";
+  if (!me?.username) {
+    sessionStorage.setItem("dp_after", "#/new");
+    view.innerHTML = `<section class="card center">
+      <p class="big-emoji">📸</p><h1>Share your dog</h1>
+      <p>Log in to post. It's free and only takes a few seconds.</p>
+      <a class="btn primary" href="#/login">Log in to post</a></section>`;
+    return;
+  }
+  const c = todayChallenge();
+  view.innerHTML = `
+    <section class="card form-card">
+      <h1>Share a dog pic</h1>
+      <form id="postForm" novalidate>
+        <label class="drop" id="drop">
+          <input type="file" name="photo" accept="image/*" class="visually-hidden">
+          <span id="dropText">📷 <strong>Tap to choose a photo</strong><br><span class="muted small">or drag it here</span></span>
+          <img id="preview" alt="Preview of your photo" hidden>
+        </label>
+        <label>Dog's name<input name="dogName" maxlength="40" required placeholder="e.g. Biscuit"></label>
+        <label>Breed<input name="breed" list="breedList" maxlength="60" required placeholder="Start typing, or pick “Mixed breed”">
+          <datalist id="breedList">${BREEDS.map(b => `<option value="${esc(b)}">`).join("")}</datalist></label>
+        <label>Caption <span class="muted">(optional)</span>
+          <textarea name="caption" maxlength="300" rows="3" placeholder="What's the story?"></textarea></label>
+        <label class="check"><input type="checkbox" name="challenge" checked>
+          <span>Enter today's challenge: <strong>${c.emoji} ${esc(c.theme)}</strong></span></label>
+        <button class="btn primary block" id="postBtn">Post</button>
+        <p class="muted small">By posting you agree to the <a href="terms.html">Terms</a>. Only post photos you took or have the right to share.</p>
+      </form>
+    </section>`;
+  const form = $("#postForm");
+  const input = form.photo;
+  const showPreview = () => {
+    const f = input.files[0];
+    if (!f) return;
+    const img = $("#preview");
+    img.src = URL.createObjectURL(f);
+    img.hidden = false;
+    $("#dropText").hidden = true;
+  };
+  input.onchange = showPreview;
+  const drop = $("#drop");
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add("over"); };
+  drop.ondragleave = () => drop.classList.remove("over");
+  drop.ondrop = e => {
+    e.preventDefault();
+    drop.classList.remove("over");
+    if (e.dataTransfer.files.length) { input.files = e.dataTransfer.files; showPreview(); }
+  };
+
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const f = input.files[0];
+    if (!f) return toast("Choose a photo first 📷");
+    if (!f.type.startsWith("image/")) return toast("That file isn't a photo.");
+    if (f.size > 30e6) return toast("That photo is too big (max 30 MB).");
+    const btn = $("#postBtn");
+    btn.disabled = true;
+    btn.textContent = "Posting…";
+    try {
+      const before = await myBadges();
+      const blob = await resizeImage(f, store.maxImageSize);
+      const p = await store.createPost({
+        blob,
+        dogName: form.dogName.value.trim(),
+        breed: form.breed.value.trim(),
+        caption: form.caption.value.trim(),
+        challengeDate: form.challenge.checked ? c.date : null,
+      });
+      toast("Posted! 🎉");
+      const fresh = (await myBadges()).filter(b => !before.some(x => x.id === b.id));
+      fresh.forEach((b, i) => setTimeout(() => toast(`New badge unlocked: ${b.emoji} ${b.name}!`), 600 + i * 900));
+      go("p/" + enc(p.id));
+      renderSidebar();
+    } catch (err) {
+      toast(err.message);
+      btn.disabled = false;
+      btn.textContent = "Post";
+    }
+  };
+}
+
+async function myBadges() {
+  try {
+    const prof = await store.getProfile(me.username);
+    return prof ? computeBadges(prof.stats).filter(b => b.earned) : [];
+  } catch { return []; }
+}
+
+// ---------- Login ----------
+function renderLogin() {
+  ++renderId;
+  document.title = "Log in · DogPic";
+  if (me?.username) return go("u/" + enc(me.username));
+
+  const afterLogin = async () => {
+    me = await store.getSession();
+    renderUserSlot();
+    toast(`Welcome, @${me.username}! 🐾`);
+    const next = sessionStorage.getItem("dp_after") || "#/";
+    sessionStorage.removeItem("dp_after");
+    location.hash = next === "#/login" ? "#/" : next;
+  };
+
+  if (me?.needsUsername) {
+    view.innerHTML = `<section class="card form-card">
+      <h1>Pick your username</h1><p class="muted">This is how other dog lovers will see you.</p>
+      <form id="nameForm"><label>Username<input name="name" required minlength="3" maxlength="20"
+        pattern="[A-Za-z0-9_]{3,20}" placeholder="e.g. biscuits_mom" autocomplete="username"></label>
+      <button class="btn primary block">Continue</button></form></section>`;
+    $("#nameForm").onsubmit = async e => {
+      e.preventDefault();
+      try { await store.setUsername(e.target.elements.name.value); await afterLogin(); } catch (err) { toast(err.message); }
+    };
+    return;
+  }
+
+  if (store.mode === "demo") {
+    view.innerHTML = `<section class="card form-card">
+      <h1>Join DogPic</h1>
+      <p class="muted">Demo mode: just pick a username. Your account stays in this browser.</p>
+      <form id="loginForm"><label>Username<input name="name" required minlength="3" maxlength="20"
+        pattern="[A-Za-z0-9_]{3,20}" placeholder="e.g. biscuits_mom" autocomplete="username"></label>
+      <button class="btn primary block">Let's go</button></form></section>`;
+    $("#loginForm").onsubmit = async e => {
+      e.preventDefault();
+      try { await store.signIn(e.target.elements.name.value); await afterLogin(); } catch (err) { toast(err.message); }
+    };
+    return;
+  }
+
+  view.innerHTML = `<section class="card form-card">
+    <h1>Join DogPic</h1>
+    <p class="muted">No password needed. We'll email you a magic link.</p>
+    <form id="loginForm"><label>Email<input name="email" type="email" required placeholder="you@example.com" autocomplete="email"></label>
+    <button class="btn primary block">Send my link</button></form></section>`;
+  $("#loginForm").onsubmit = async e => {
+    e.preventDefault();
+    const btn = e.target.querySelector("button");
+    btn.disabled = true;
+    try {
+      await store.signIn(e.target.email.value);
+      view.innerHTML = `<section class="card center"><p class="big-emoji">📬</p><h1>Check your email</h1>
+        <p>We sent a login link to <strong>${esc(e.target.email.value)}</strong>. Open it on this device.</p></section>`;
+    } catch (err) {
+      toast(err.message);
+      btn.disabled = false;
+    }
+  };
+}
+
+// ---------- Daily challenge ----------
+async function renderChallenge() {
+  const t = ++renderId;
+  document.title = "Daily photo challenge · DogPic";
+  const c = todayChallenge();
+  const y = challengeFor(dayKey(new Date(Date.now() - 864e5)));
+  const msLeft = Date.parse(utcDayStart(1)) - Date.now();
+  const h = Math.floor(msLeft / 36e5), m = Math.floor((msLeft % 36e5) / 6e4);
+  view.innerHTML = `
+    <section class="card challenge-hero">
+      <p class="eyebrow">Today's photo challenge</p>
+      <h1>${c.emoji} ${esc(c.theme)}</h1>
+      <p>${esc(c.hint)}</p>
+      <p class="muted">Ends in ${h}h ${m}m · a new theme every day</p>
+      <a class="btn primary" href="#/new">Enter now</a>
+    </section>
+    <h2>🏆 Yesterday's winner: ${y.emoji} ${esc(y.theme)}</h2>
+    <div id="winner">${loading}</div>
+    <h2>Today's entries</h2>
+    <div id="entries" class="feed">${loading}</div>`;
+  const [[winner], entries] = await Promise.all([
+    store.listPosts({ challengeDate: y.date, sort: "top", limit: 1 }),
+    store.listPosts({ challengeDate: c.date, sort: "top", limit: 30 }),
+  ]);
+  const liked = await store.likedSet([winner, ...entries].filter(Boolean).map(p => p.id));
+  if (t !== renderId) return;
+  const w = $("#winner");
+  w.innerHTML = winner ? "" : `<p class="muted">No entries yesterday. Today's winner could be you!</p>`;
+  if (winner) w.append(postCard(winner, liked.has(winner.id)));
+  const box = $("#entries");
+  box.innerHTML = entries.length ? "" : `<section class="card center"><p>No entries yet. Be the first!</p></section>`;
+  entries.forEach((p, i) => {
+    box.append(postCard(p, liked.has(p.id)));
+    if ((i + 1) % CONFIG.adEvery === 0) box.append(adSlot("feed"));
+  });
+}
+
+// ---------- Leaderboard ----------
+async function renderLeaderboard() {
+  const t = ++renderId;
+  document.title = "Top dogs this week · DogPic";
+  view.innerHTML = `<h1>🏆 Top dogs this week</h1>${loading}`;
+  const posts = await store.listPosts({ sort: "top", since: utcDayStart(-7), limit: 100 });
+  if (t !== renderId) return;
+  const sum = key => Object.entries(posts.reduce((acc, p) => {
+    acc[p[key]] = (acc[p[key]] || 0) + p.likes;
+    return acc;
+  }, {})).sort((a, b) => b[1] - a[1]);
+  const medal = i => ["🥇", "🥈", "🥉"][i] || `#${i + 1}`;
+  view.innerHTML = `
+    <h1>🏆 Top dogs this week</h1>
+    ${posts.length ? "" : `<section class="card center"><p>No posts this week yet. Get in early!</p><a class="btn primary" href="#/new">Share a pic</a></section>`}
+    <ol class="card rank-list">${posts.slice(0, 10).map((p, i) => `
+      <li><span class="rank">${medal(i)}</span>
+        <a href="#/p/${enc(p.id)}" class="rank-main"><img src="${esc(p.image)}" alt="" loading="lazy">
+          <span><strong>${esc(p.dogName)}</strong><span class="muted small">${esc(p.breed)} · @${esc(p.username)}</span></span></a>
+        <span class="rank-score">❤️ ${p.likes}</span></li>`).join("")}</ol>
+    <div class="two-col">
+      <section class="card"><h2>Most-loved breeds</h2><ol class="mini-list">${sum("breed").slice(0, 8).map(([b, n]) =>
+        `<li><a href="#/breed/${enc(b)}">${esc(b)}</a><span>❤️ ${n}</span></li>`).join("")}</ol></section>
+      <section class="card"><h2>Top dog parents</h2><ol class="mini-list">${sum("username").slice(0, 8).map(([u, n]) =>
+        `<li><a href="#/u/${enc(u)}">${avatar(u, 24)} @${esc(u)}</a><span>❤️ ${n}</span></li>`).join("")}</ol></section>
+    </div>`;
+  if (posts.length) view.querySelector(".rank-list").after(adSlot("feed"));
+}
