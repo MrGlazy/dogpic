@@ -1,6 +1,11 @@
 Options -Indexes
 ErrorDocument 404 /404.html
 
+# Always use the secure https:// address.
+RewriteEngine On
+RewriteCond %{HTTPS} off
+RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
 # Hostinger's Git deploy keeps a .git folder in public_html: never serve it.
 RedirectMatch 404 /\.git
 
