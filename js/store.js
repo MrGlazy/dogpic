@@ -1,14 +1,14 @@
 // js/store.js
 // Picks the data backend: your Hostinger server (PHP + MySQL), or demo mode (browser storage).
 // Both expose the same functions, so the rest of the app doesn't care which runs.
-import { CONFIG } from "./config.js";
+import { CONFIG } from "./config.js?v=5";
 
 export async function createStore() {
   if (CONFIG.backend === "demo") {
-    const { createLocalStore } = await import("./store-local.js");
+    const { createLocalStore } = await import("./store-local.js?v=5");
     return createLocalStore();
   }
-  const { createApiStore } = await import("./store-api.js");
+  const { createApiStore } = await import("./store-api.js?v=5");
   return createApiStore(CONFIG);
 }
 

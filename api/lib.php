@@ -49,14 +49,22 @@ function install_if_needed(PDO $pdo): void
 {
     try {
         $pdo->query('SELECT 1 FROM rate_limits LIMIT 0');
-        return;
     } catch (PDOException $e) {
         // tables missing: create them
+        $sql = file_get_contents(__DIR__ . '/schema.sql');
+        $sql = preg_replace('/^--.*$/m', '', $sql);
+        foreach (array_filter(array_map('trim', explode(';', $sql))) as $stmt) {
+            $pdo->exec($stmt);
+        }
     }
-    $sql = file_get_contents(__DIR__ . '/schema.sql');
-    $sql = preg_replace('/^--.*$/m', '', $sql);
-    foreach (array_filter(array_map('trim', explode(';', $sql))) as $stmt) {
-        $pdo->exec($stmt);
+    // Sites set up before passwords existed get the new columns. Their existing
+    // accounts already proved their email with a login code, so they count as verified.
+    try {
+        $pdo->query('SELECT password_hash FROM users LIMIT 0');
+    } catch (PDOException $e) {
+        $pdo->exec('ALTER TABLE users ADD COLUMN password_hash VARCHAR(255) NULL AFTER username,
+                    ADD COLUMN email_verified TINYINT(1) NOT NULL DEFAULT 0 AFTER password_hash');
+        $pdo->exec('UPDATE users SET email_verified = 1');
     }
 }
 
@@ -230,9 +238,93 @@ function user_out(array $u): array
     ];
 }
 
-function code_hash(string $email, string $code): string
+function code_hash(string $email, string $purpose, string $code): string
 {
-    return hash_hmac('sha256', strtolower($email) . '|' . $code, (string) cfg('secret'));
+    return hash_hmac('sha256', strtolower($email) . '|' . $purpose . '|' . $code, (string) cfg('secret'));
+}
+
+function email_in(): string
+{
+    $email = strtolower(text_in(body(), 'email', 190, 'Email'));
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n<>]/', $email)) {
+        fail(400, 'Please enter a valid email address.');
+    }
+    return $email;
+}
+
+function password_in(string $key = 'password'): string
+{
+    $p = body()[$key] ?? '';
+    if (!is_string($p) || strlen($p) < 8) {
+        fail(400, 'Passwords need at least 8 characters.');
+    }
+    if (strlen($p) > 100) {
+        fail(400, 'Passwords can be up to 100 characters.');
+    }
+    return $p;
+}
+
+// Emails a 6-digit code. $purpose is 'verify' (new account) or 'reset' (forgot password):
+// a code made for one purpose never works for the other.
+function send_code(string $email, string $purpose): void
+{
+    rate_limit('code-all', 1000, 3600, 'Lots of people are signing up right now. Please try again in a few minutes.');
+    rate_limit('code-ip:' . client_ip(), 20, 3600);
+    rate_limit('code-email:' . $email, 6, 3600, 'We already sent several codes to this email. Please wait a while, then try again.');
+    $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+    q('INSERT INTO login_codes (email, code_hash, attempts, expires_at) VALUES (?, ?, 0, ?)
+       ON DUPLICATE KEY UPDATE code_hash = VALUES(code_hash), attempts = 0, expires_at = VALUES(expires_at)',
+        [$email, code_hash($email, $purpose, $code), gmdate('Y-m-d H:i:s', time() + 900)]);
+    $site = (string) cfg('site_url', 'https://dogpic.net');
+    $host = htmlspecialchars(parse_url($site, PHP_URL_HOST) ?: $site);
+    [$subject, $lead] = $purpose === 'reset'
+        ? ["$code is your DogPic password reset code", 'Enter this code to choose a new password:']
+        : ["$code is your DogPic verification code", 'Welcome to DogPic! Enter this code to verify your email:'];
+    $text = "$lead $code\n\nIt expires in 15 minutes. If you didn't ask for this, you can ignore this email.\n\n$site";
+    $html = '<div style="font-family:Arial,sans-serif;max-width:460px;margin:auto;padding:24px;color:#2b2118">'
+        . '<h2 style="margin:0 0 12px">🐶 DogPic</h2>'
+        . '<p style="font-size:15px">' . htmlspecialchars($lead) . '</p>'
+        . '<p style="font-size:34px;font-weight:bold;letter-spacing:8px;background:#fff3e8;border-radius:12px;padding:14px 0;text-align:center;margin:16px 0">' . $code . '</p>'
+        . '<p style="font-size:13px;color:#7a6a5c">It expires in 15 minutes. If you didn\'t ask for this, you can ignore this email.</p>'
+        . '<p style="font-size:13px;color:#7a6a5c"><a href="' . htmlspecialchars($site) . '" style="color:#e85d27">' . $host . '</a></p></div>';
+    try {
+        send_mail($email, $subject, $text, $html);
+    } catch (Throwable $e) {
+        error_log('DogPic mail: ' . $e->getMessage());
+        fail(502, "We couldn't send the email right now. Please try again in a minute.");
+    }
+}
+
+// Checks a code and uses it up. Fails with a friendly message if it's wrong.
+function use_code(string $email, string $purpose): void
+{
+    $code = preg_replace('/\D/', '', (string) (body()['code'] ?? ''));
+    rate_limit('verify-ip:' . client_ip(), 40, 3600);
+    $row = q('SELECT code_hash, attempts, expires_at FROM login_codes WHERE email = ?', [$email])->fetch();
+    if (!$row || strtotime($row['expires_at'] . ' UTC') < time()) {
+        fail(400, 'That code has expired. Tap “Send a new code”.');
+    }
+    if ((int) $row['attempts'] >= 5) {
+        fail(400, 'Too many wrong tries. Tap “Send a new code”.');
+    }
+    if (strlen($code) !== 6 || !hash_equals($row['code_hash'], code_hash($email, $purpose, $code))) {
+        q('UPDATE login_codes SET attempts = attempts + 1 WHERE email = ?', [$email]);
+        fail(400, "That code isn't right. Check the email and try again.");
+    }
+    q('DELETE FROM login_codes WHERE email = ?', [$email]);
+}
+
+// Logs the user in: returns a session token the browser keeps.
+function start_session(array $user): void
+{
+    if ($user['is_banned']) {
+        fail(403, 'This account has been suspended.');
+    }
+    $token = bin2hex(random_bytes(32));
+    q('INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)',
+        [hash('sha256', $token), $user['id'], gmdate('Y-m-d H:i:s', time() + 90 * 86400), now()]);
+    q('DELETE FROM sessions WHERE expires_at < UTC_TIMESTAMP()');
+    json_out(['token' => $token, 'user' => user_out($user)]);
 }
 
 // ---------- Posts ----------

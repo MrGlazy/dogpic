@@ -271,3 +271,18 @@ dialog::backdrop { background: rgba(43, 33, 24, .45); }
 .status { font-weight: 700; padding: .1em .55em; border-radius: 999px; background: #e3f6e8; color: #1d7a3a; }
 .status.hidden { background: #fde3e3; color: var(--danger); }
 @media (max-width: 520px) { .admin-row { flex-direction: column; } .admin-row img { width: 100%; height: 200px; } }
+
+/* ---------- Sign up / log in ---------- */
+.user-slot { gap: 8px; }
+.auth h1 { margin-bottom: .2em; }
+.auth form { margin-top: 18px; }
+.auth .hint { display: block; font-weight: 400; color: var(--muted); font-size: .82rem; margin-top: 4px; }
+.pw-wrap { position: relative; display: block; }
+.pw-wrap input { padding-right: 44px !important; }
+.pw-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); margin-top: 3px; border: 0; background: none; cursor: pointer; font-size: 1.1rem; padding: 6px; opacity: .6; }
+.pw-toggle:hover { opacity: 1; }
+.auth-aside { text-align: right; margin: -6px 0 14px; font-size: .9rem; }
+.auth-switch { text-align: center; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.auth a { color: var(--brand-dark); font-weight: 600; }
+.auth a.btn { color: inherit; }
+@media (max-width: 720px) { .signup-btn { display: none; } }

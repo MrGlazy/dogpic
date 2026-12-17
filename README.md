@@ -6,7 +6,7 @@ It runs on ordinary **Hostinger web hosting** (PHP + MySQL). There's nothing to 
 
 ## Features
 
-- **Email login with a 6-digit code:** no passwords. Codes expire after 10 minutes and lock after 5 wrong tries.
+- **Real accounts:** sign up with username, email and password; a 6-digit code is emailed to verify the address. Log in with email or username. “Forgot password?” emails a reset code. Codes expire after 15 minutes and lock after 5 wrong tries; passwords are stored hashed.
 - **Feed** with infinite scroll, sorted by *New*, *Top this week* or *All-time*
 - **Breed filters** and **search** (by dog name, breed, caption or username)
 - **Likes**, **comments**, and a **share** button. Shared links show the dog's photo as the preview on WhatsApp, Facebook, X and other apps.
@@ -14,7 +14,7 @@ It runs on ordinary **Hostinger web hosting** (PHP + MySQL). There's nothing to 
 - **Daily photo challenge** (new theme every day), **Dog of the Day**, a 🔥 **visit streak** and a weekly **Top dogs** page
 - **Moderation:** a report button, posts hidden automatically after 3 reports, and an **admin page** to approve, hide or delete posts and ban users
 - **Privacy:** "Delete my account" on the profile page; photos are re-saved on the server, which removes hidden data such as GPS location
-- **Protection against abuse:** limits on login codes, posts, comments, likes and reports; only real photos are accepted
+- **Protection against abuse:** limits on login attempts, email codes, posts, comments, likes and reports; only real photos are accepted
 - **Ad slots** (Google AdSense) in the feed, the sidebar and under posts
 - Works on phones (bottom tab bar, add to home screen)
 
@@ -38,8 +38,8 @@ You need a Hostinger **web hosting** plan (Premium, Business or similar) with do
 ### 3. Database
 **Databases → Management:** create a new MySQL database and user. Write down the **database name**, **username** and **password**. You don't need to create any tables: DogPic creates them itself the first time it runs.
 
-### 4. Email account for login codes
-**Emails:** create a mailbox such as `hello@dogpic.net` and write down its password. DogPic sends login codes from it, and the About, Privacy and Terms pages tell people to contact you there.
+### 4. Email account for verification codes
+**Emails:** create a mailbox such as `hello@dogpic.net` and write down its password. DogPic sends verification and password-reset codes from it, and the About, Privacy and Terms pages tell people to contact you there.
 
 ### 5. Settings: open the setup page
 Open **https://dogpic.net/setup.php** and fill in:

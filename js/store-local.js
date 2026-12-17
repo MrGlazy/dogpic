@@ -1,9 +1,9 @@
 // js/store-local.js
 // DEMO MODE backend: keeps everything in this browser's localStorage.
 // Good for trying the site and designing. Nobody else sees what you post here.
-import { blobToDataUrl, dayKey } from "./utils.js";
-import { computeStats } from "./badges.js";
-import { cleanUsername, checkPostInput } from "./store.js";
+import { blobToDataUrl, dayKey } from "./utils.js?v=5";
+import { computeStats } from "./badges.js?v=5";
+import { cleanUsername, checkPostInput } from "./store.js?v=5";
 
 const KEY = "dogpic_demo_v1";
 const HOUR = 36e5;

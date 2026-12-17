@@ -1,12 +1,12 @@
 // js/app.js
 // DogPic single-page app. Routes live in the URL hash: #/, #/p/12, #/u/name, #/breed/Corgi …
-import { CONFIG } from "./config.js";
-import { createStore } from "./store.js";
-import { BREEDS, POPULAR_BREEDS } from "./breeds.js";
-import { $, esc, timeAgo, avatar, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js";
-import { todayChallenge, challengeFor } from "./challenge.js";
-import { computeBadges } from "./badges.js";
-import { adSlot, initAds } from "./ads.js";
+import { CONFIG } from "./config.js?v=5";
+import { createStore } from "./store.js?v=5";
+import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=5";
+import { $, esc, timeAgo, avatar, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=5";
+import { todayChallenge, challengeFor } from "./challenge.js?v=5";
+import { computeBadges } from "./badges.js?v=5";
+import { adSlot, initAds } from "./ads.js?v=5";
 
 const PAGE_SIZE = 12;
 const view = $("#view");
@@ -71,6 +71,7 @@ async function route() {
   document.title = DEFAULT_TITLE;
   setActiveNav(page);
   if (me?.needsUsername && page !== "login") return go("login");
+  document.body.classList.toggle("auth-page", ["login", "signup", "forgot"].includes(page));
   try {
     switch (page) {
       case "breed": return await renderFeed({ breed: arg });
@@ -81,6 +82,8 @@ async function route() {
       case "challenge": return await renderChallenge();
       case "top": return await renderLeaderboard();
       case "login": return renderLogin();
+      case "signup": return renderSignup();
+      case "forgot": return renderForgot();
       case "admin": return await renderAdmin();
       default: return await renderFeed({});
     }
@@ -91,7 +94,7 @@ async function route() {
 }
 
 function setActiveNav(page) {
-  const key = { "": "feed", breed: "feed", search: "feed", new: "new", challenge: "challenge", top: "top", login: "me", u: "me" }[page];
+  const key = { "": "feed", breed: "feed", search: "feed", new: "new", challenge: "challenge", top: "top", login: "me", signup: "me", forgot: "me", u: "me" }[page];
   document.querySelectorAll("[data-nav]").forEach(a => {
     if (a.dataset.nav === key) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
@@ -104,14 +107,14 @@ function renderUserSlot() {
     slot.innerHTML = `<a class="me-link" href="#/u/${enc(me.username)}" title="Your profile">${avatar(me.username, 34)}</a>`;
     $("#navMe").href = `#/u/${enc(me.username)}`;
   } else {
-    slot.innerHTML = `<a class="btn ghost" href="#/login">Log in</a>`;
+    slot.innerHTML = `<a class="btn ghost" href="#/login">Log in</a><a class="btn primary signup-btn" href="#/signup">Sign up</a>`;
     $("#navMe").href = "#/login";
   }
 }
 
 function needLogin() {
   sessionStorage.setItem("dp_after", location.hash || "#/");
-  toast("Log in first. It only takes a few seconds 🐶");
+  toast("Log in or create a free account first 🐶");
   go("login");
 }
 
@@ -391,7 +394,7 @@ async function renderPost(id) {
             <input name="body" maxlength="500" required autocomplete="off" aria-label="Write a comment"
               placeholder="Say something nice about ${esc(p.dogName)}…">
             <button class="btn primary">Send</button></form>`
-        : `<p class="muted"><a href="#/login" id="loginToComment">Log in</a> to comment.</p>`}
+        : `<p class="muted"><a href="#/login" id="loginToComment">Log in</a> or <a href="#/signup">sign up</a> to comment.</p>`}
     </section>
     <div id="postAd"></div>
     <section class="more-breed"><h2>More ${esc(p.breed)} pics</h2><div id="moreBreed" class="grid"></div></section>`;
@@ -530,8 +533,8 @@ function renderUpload() {
     sessionStorage.setItem("dp_after", "#/new");
     view.innerHTML = `<section class="card center">
       <p class="big-emoji">📸</p><h1>Share your dog</h1>
-      <p>Log in to post. It's free and only takes a few seconds.</p>
-      <a class="btn primary" href="#/login">Log in to post</a></section>`;
+      <p>Create a free account to post. It only takes a minute.</p>
+      <p class="code-links"><a class="btn primary" href="#/signup">Sign up</a><a class="btn" href="#/login">Log in</a></p></section>`;
     return;
   }
   const c = todayChallenge();
@@ -614,129 +617,222 @@ async function myBadges() {
   } catch { return []; }
 }
 
-// ---------- Login ----------
+// ---------- Sign up / Log in / Verify / Forgot password ----------
+async function afterLogin() {
+  me = await store.getSession();
+  renderUserSlot();
+  toast(`Welcome, @${me.username}! 🐾`);
+  const next = sessionStorage.getItem("dp_after") || "#/";
+  sessionStorage.removeItem("dp_after");
+  location.hash = /^#\/(login|signup|forgot)/.test(next) ? "#/" : next;
+}
+
+function authShell(title, sub, inner) {
+  return `<section class="card form-card auth">
+    <h1>${title}</h1>${sub ? `<p class="muted">${sub}</p>` : ""}${inner}</section>`;
+}
+
+function passwordField(name = "password", label = "Password", autocomplete = "current-password") {
+  return `<label>${label}<span class="pw-wrap"><input name="${name}" type="password" required minlength="8" maxlength="100"
+    autocomplete="${autocomplete}" placeholder="At least 8 characters"><button type="button" class="pw-toggle" aria-label="Show password">👁</button></span></label>`;
+}
+
+function wirePasswordToggles() {
+  view.querySelectorAll(".pw-toggle").forEach(b => b.onclick = () => {
+    const input = b.previousElementSibling;
+    input.type = input.type === "password" ? "text" : "password";
+    b.setAttribute("aria-label", input.type === "password" ? "Show password" : "Hide password");
+  });
+}
+
+// Runs a form's async action with the button disabled; shows any error as a toast.
+function onSubmit(form, busyLabel, action) {
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const btn = form.querySelector("button.primary");
+    const label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = busyLabel;
+    try {
+      await action(form.elements);
+    } catch (err) {
+      toast(err.message);
+      if (document.body.contains(btn)) { btn.disabled = false; btn.textContent = label; }
+    }
+  };
+}
+
+function renderDemoLogin() {
+  view.innerHTML = authShell("Join DogPic", "Demo mode: just pick a username. Your account stays in this browser.",
+    `<form id="loginForm"><label>Username<input name="name" required minlength="3" maxlength="20"
+      pattern="[A-Za-z0-9_]{3,20}" placeholder="e.g. biscuits_mom" autocomplete="username"></label>
+    <button class="btn primary block">Let's go</button></form>`);
+  onSubmit($("#loginForm"), "…", async f => { await store.signIn(f.name.value); await afterLogin(); });
+}
+
 function renderLogin() {
   ++renderId;
   document.title = "Log in · DogPic";
   if (me?.username) return go("u/" + enc(me.username));
+  if (me?.needsUsername) return renderPickUsername();
+  if (store.mode === "demo") return renderDemoLogin();
+  view.innerHTML = authShell("Log in", "Welcome back! 🐾", `
+    <form id="loginForm">
+      <label>Email or username<input name="login" required autocomplete="username" placeholder="you@example.com"></label>
+      ${passwordField()}
+      <p class="auth-aside"><a href="#/forgot">Forgot password?</a></p>
+      <button class="btn primary block">Log in</button>
+    </form>
+    <p class="auth-switch">New to DogPic? <a href="#/signup">Create an account</a></p>`);
+  wirePasswordToggles();
+  $("#loginForm").login.focus();
+  onSubmit($("#loginForm"), "Logging in…", async f => {
+    const r = await store.logIn(f.login.value, f.password.value);
+    if (r.needsVerification) {
+      toast("Please verify your email first. We sent you a new code 📬");
+      return renderVerify(r.email);
+    }
+    await afterLogin();
+  });
+}
 
-  const afterLogin = async () => {
-    me = await store.getSession();
-    renderUserSlot();
-    toast(`Welcome, @${me.username}! 🐾`);
-    const next = sessionStorage.getItem("dp_after") || "#/";
-    sessionStorage.removeItem("dp_after");
-    location.hash = next === "#/login" ? "#/" : next;
+function renderSignup() {
+  ++renderId;
+  document.title = "Sign up · DogPic";
+  if (me?.username) return go("u/" + enc(me.username));
+  if (store.mode === "demo") return renderDemoLogin();
+  view.innerHTML = authShell("Create your account", "Join the friendliest dog community online. It's free!", `
+    <form id="signupForm">
+      <label>Username<input name="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}"
+        autocomplete="username" placeholder="e.g. biscuits_mom"><span class="hint">3–20 letters, numbers or _ . This is how others see you.</span></label>
+      <label>Email<input name="email" type="email" required autocomplete="email" placeholder="you@example.com">
+        <span class="hint">We'll send a code to check it's really you.</span></label>
+      ${passwordField("password", "Password", "new-password")}
+      <button class="btn primary block">Create account</button>
+      <p class="muted small center">By signing up you agree to the <a href="terms.html">Terms</a> and <a href="privacy.html">Privacy Policy</a>.</p>
+    </form>
+    <p class="auth-switch">Already have an account? <a href="#/login">Log in</a></p>`);
+  wirePasswordToggles();
+  $("#signupForm").username.focus();
+  onSubmit($("#signupForm"), "Creating account…", async f => {
+    const r = await store.signUp({ username: f.username.value, email: f.email.value, password: f.password.value });
+    renderVerify(r.email);
+  });
+}
+
+// Step 2 of sign up: type the 6-digit code from the email.
+function renderVerify(email) {
+  ++renderId;
+  document.title = "Verify your email · DogPic";
+  view.innerHTML = authShell(`📬 Check your email`, `We sent a 6-digit code to <strong>${esc(email)}</strong>.<br>
+      <span class="small">Can't find it? Check your spam folder.</span>`, `
+    <form id="verifyForm">
+      ${codeField()}
+      <button class="btn primary block">Verify email</button>
+    </form>
+    <p class="center code-links"><button id="resend" class="btn small ghost" disabled>Send a new code</button>
+      <a class="btn small ghost" href="#/signup">Use a different email</a></p>`);
+  const form = $("#verifyForm");
+  const submit = async () => {
+    const code = form.code.value.replace(/\D/g, "");
+    if (code.length !== 6) return toast("The code has 6 digits.");
+    const btn = form.querySelector("button.primary");
+    btn.disabled = true;
+    try {
+      await store.verifyEmail(email, code);
+      toast("Email verified ✅");
+      await afterLogin();
+    } catch (err) {
+      toast(err.message);
+      btn.disabled = false;
+      form.code.select();
+    }
   };
+  form.onsubmit = e => { e.preventDefault(); submit(); };
+  form.code.oninput = () => { if (form.code.value.replace(/\D/g, "").length === 6) submit(); };
+  form.code.focus();
+  wireResend(() => store.resendCode(email));
+}
 
-  if (me?.needsUsername) {
-    view.innerHTML = `<section class="card form-card">
-      <h1>Pick your username</h1><p class="muted">This is how other dog lovers will see you.</p>
-      <form id="nameForm"><label>Username<input name="name" required minlength="3" maxlength="20"
-        pattern="[A-Za-z0-9_]{3,20}" placeholder="e.g. biscuits_mom" autocomplete="username"></label>
-      <button class="btn primary block">Continue</button></form></section>`;
-    $("#nameForm").onsubmit = async e => {
-      e.preventDefault();
-      try { await store.setUsername(e.target.elements.name.value); await afterLogin(); } catch (err) { toast(err.message); }
-    };
-    return;
-  }
+function codeField() {
+  return `<label>6-digit code<input name="code" class="code-input" inputmode="numeric" autocomplete="one-time-code"
+    pattern="[0-9 ]{6,7}" maxlength="7" required placeholder="123456"></label>`;
+}
 
-  if (store.mode === "demo") {
-    view.innerHTML = `<section class="card form-card">
-      <h1>Join DogPic</h1>
-      <p class="muted">Demo mode: just pick a username. Your account stays in this browser.</p>
-      <form id="loginForm"><label>Username<input name="name" required minlength="3" maxlength="20"
-        pattern="[A-Za-z0-9_]{3,20}" placeholder="e.g. biscuits_mom" autocomplete="username"></label>
-      <button class="btn primary block">Let's go</button></form></section>`;
-    $("#loginForm").onsubmit = async e => {
-      e.preventDefault();
-      try { await store.signIn(e.target.elements.name.value); await afterLogin(); } catch (err) { toast(err.message); }
-    };
-    return;
-  }
+// "Send a new code" unlocks after 30 seconds.
+function wireResend(send) {
+  const resend = $("#resend");
+  let wait = 30;
+  const tick = setInterval(() => {
+    if (!document.body.contains(resend)) return clearInterval(tick);
+    wait--;
+    resend.textContent = wait > 0 ? `Send a new code (${wait}s)` : "Send a new code";
+    if (wait <= 0) { resend.disabled = false; clearInterval(tick); }
+  }, 1000);
+  resend.onclick = async () => {
+    resend.disabled = true;
+    try {
+      await send();
+      toast("New code sent 📬");
+      wait = 31;
+      const again = setInterval(() => {
+        if (!document.body.contains(resend)) return clearInterval(again);
+        wait--;
+        resend.textContent = wait > 0 ? `Send a new code (${wait}s)` : "Send a new code";
+        if (wait <= 0) { resend.disabled = false; clearInterval(again); }
+      }, 1000);
+    } catch (err) { toast(err.message); resend.disabled = false; }
+  };
+}
 
-  renderEmailStep();
+function renderForgot() {
+  ++renderId;
+  document.title = "Reset your password · DogPic";
+  if (store.mode === "demo") return renderDemoLogin();
+  view.innerHTML = authShell("Forgot your password?", "No problem. Enter your email and we'll send you a code to choose a new one.", `
+    <form id="forgotForm">
+      <label>Email<input name="email" type="email" required autocomplete="email" placeholder="you@example.com"></label>
+      <button class="btn primary block">Send me a code</button>
+    </form>
+    <p class="auth-switch"><a href="#/login">← Back to log in</a></p>`);
+  $("#forgotForm").email.focus();
+  onSubmit($("#forgotForm"), "Sending…", async f => {
+    const email = f.email.value.trim();
+    await store.forgotPassword(email);
+    renderReset(email);
+  });
+}
 
-  function renderEmailStep(prefill = "") {
-    view.innerHTML = `<section class="card form-card">
-      <h1>Log in or sign up</h1>
-      <p class="muted">No password needed. We'll email you a 6-digit code.</p>
-      <form id="emailForm"><label>Email<input name="email" type="email" required placeholder="you@example.com"
-        autocomplete="email" value="${esc(prefill)}"></label>
-      <button class="btn primary block">Send my code</button></form></section>`;
-    const form = $("#emailForm");
-    form.email.focus();
-    form.onsubmit = async e => {
-      e.preventDefault();
-      const btn = form.querySelector("button");
-      btn.disabled = true;
-      btn.textContent = "Sending…";
-      const email = form.email.value.trim();
-      try {
-        await store.signIn(email);
-        renderCodeStep(email);
-      } catch (err) {
-        toast(err.message);
-        btn.disabled = false;
-        btn.textContent = "Send my code";
-      }
-    };
-  }
+function renderReset(email) {
+  ++renderId;
+  view.innerHTML = authShell("Choose a new password", `If <strong>${esc(email)}</strong> has a DogPic account, we've sent it a 6-digit code.
+      <br><span class="small">Can't find it? Check your spam folder.</span>`, `
+    <form id="resetForm">
+      ${codeField()}
+      ${passwordField("password", "New password", "new-password")}
+      <button class="btn primary block">Save new password</button>
+    </form>
+    <p class="center code-links"><button id="resend" class="btn small ghost" disabled>Send a new code</button>
+      <a class="btn small ghost" href="#/forgot">Use a different email</a></p>`);
+  wirePasswordToggles();
+  $("#resetForm").code.focus();
+  onSubmit($("#resetForm"), "Saving…", async f => {
+    const code = f.code.value.replace(/\D/g, "");
+    if (code.length !== 6) throw new Error("The code has 6 digits.");
+    await store.resetPassword(email, code, f.password.value);
+    toast("Password changed ✅");
+    await afterLogin();
+  });
+  wireResend(() => store.forgotPassword(email));
+}
 
-  function renderCodeStep(email) {
-    view.innerHTML = `<section class="card form-card">
-      <p class="big-emoji center">📬</p>
-      <h1 class="center">Check your email</h1>
-      <p class="center">We sent a 6-digit code to <strong>${esc(email)}</strong>.<br>
-        <span class="muted small">Can't find it? Check your spam folder.</span></p>
-      <form id="codeForm">
-        <label>Your code<input name="code" class="code-input" inputmode="numeric" autocomplete="one-time-code"
-          pattern="[0-9 ]{6,7}" maxlength="7" required placeholder="123456"></label>
-        <button class="btn primary block">Log in</button>
-      </form>
-      <p class="center code-links">
-        <button id="resend" class="btn small ghost" disabled>Send a new code</button>
-        <button id="changeEmail" class="btn small ghost">Use a different email</button>
-      </p></section>`;
-    const form = $("#codeForm");
-    const input = form.code;
-    input.focus();
-    const submit = async () => {
-      const code = input.value.replace(/\D/g, "");
-      if (code.length !== 6) return toast("The code has 6 digits.");
-      const btn = form.querySelector("button");
-      btn.disabled = true;
-      try {
-        me = await store.verifyCode(email, code);
-        renderUserSlot();
-        if (me.needsUsername) return renderLogin();
-        await afterLogin();
-      } catch (err) {
-        toast(err.message);
-        btn.disabled = false;
-        input.select();
-      }
-    };
-    form.onsubmit = e => { e.preventDefault(); submit(); };
-    input.oninput = () => { if (input.value.replace(/\D/g, "").length === 6) submit(); };
-
-    // Resend is allowed after 30 seconds.
-    const resend = $("#resend");
-    let wait = 30;
-    const tick = setInterval(() => {
-      if (!document.body.contains(resend)) return clearInterval(tick);
-      wait--;
-      resend.textContent = wait > 0 ? `Send a new code (${wait}s)` : "Send a new code";
-      if (wait <= 0) { resend.disabled = false; clearInterval(tick); }
-    }, 1000);
-    resend.onclick = async () => {
-      resend.disabled = true;
-      try { await store.signIn(email); toast("New code sent 📬"); renderCodeStep(email); }
-      catch (err) { toast(err.message); resend.disabled = false; }
-    };
-    $("#changeEmail").onclick = () => renderEmailStep(email);
-  }
+// Older accounts made before usernames were required.
+function renderPickUsername() {
+  view.innerHTML = authShell("Pick your username", "This is how other dog lovers will see you.",
+    `<form id="nameForm"><label>Username<input name="name" required minlength="3" maxlength="20"
+      pattern="[A-Za-z0-9_]{3,20}" placeholder="e.g. biscuits_mom" autocomplete="username"></label>
+    <button class="btn primary block">Continue</button></form>`);
+  onSubmit($("#nameForm"), "…", async f => { await store.setUsername(f.name.value); await afterLogin(); });
 }
 
 // ---------- Admin: review reported posts ----------
