@@ -24,7 +24,7 @@ You need a Hostinger **web hosting** plan (Premium, Business or similar) with do
 
 ### 1. Domain and HTTPS
 1. If dogpic.net was bought somewhere else, change its nameservers to the ones hPanel shows under **Domains**, then wait for it to connect (can take a few hours).
-2. **Security → SSL:** install the free SSL certificate for dogpic.net, then turn on **Force HTTPS**.
+2. **Security → SSL:** install the free SSL certificate for dogpic.net. (The site sends visitors to `https://` by itself.)
 3. **Advanced → PHP Configuration:** pick PHP **8.1 or newer**.
 
 ### 2. Put the files on the server (auto-updates from GitHub)
@@ -41,15 +41,15 @@ You need a Hostinger **web hosting** plan (Premium, Business or similar) with do
 ### 4. Email account for login codes
 **Emails:** create a mailbox such as `hello@dogpic.net` and write down its password. DogPic sends login codes from it, and the About, Privacy and Terms pages tell people to contact you there.
 
-### 5. Settings file
-1. In **File Manager → public_html/api**, copy `config.sample.php` and name the copy `config.php`.
-2. Edit `config.php` and fill in:
-   - the database name, user and password from step 3
-   - the mailbox address and password from step 4
-   - `secret`: a long random string (40+ characters from any password generator)
-   - `admin_emails`: the email address *you* will log in with, so you get the admin page
+### 5. Settings: open the setup page
+Open **https://dogpic.net/setup.php** and fill in:
+- the database name, user and password from step 3
+- the mailbox address and password from step 4
+- your own email (you'll be the admin)
 
-`config.php` stays only on your server. It's never uploaded to GitHub, and the server refuses to show it to visitors.
+Click **Test and save**. The page checks the database, sends you a test email, creates the tables and saves `api/config.php` on your server. Then it locks itself for good.
+
+`config.php` stays only on your server. It's never uploaded to GitHub, and the server refuses to show it to visitors. To change a setting later, edit `api/config.php` in File Manager (`api/config.sample.php` explains each one).
 
 ### 6. Check it works
 1. Open `https://dogpic.net/api/index.php?r=ping`. You should see `{"ok":true}`.
@@ -60,7 +60,7 @@ You need a Hostinger **web hosting** plan (Premium, Business or similar) with do
 ### If something doesn't work
 | What you see | What to do |
 |---|---|
-| "DogPic is not set up yet: api/config.php is missing" | Do step 5. |
+| "DogPic is not set up yet: api/config.php is missing" | Do step 5 (open `/setup.php`). |
 | "We couldn't reach the database" | Check the database name, user and password in `config.php`. |
 | "We couldn't send the email" | Check the mailbox address and password in `config.php`. If port 465 is blocked, try `'smtp_port' => 587, 'smtp_secure' => 'tls'`. |
 | Photos won't upload | **File Manager:** make sure the `uploads` folder exists and its permissions are `755`. |
@@ -101,6 +101,7 @@ api/lib.php                database, security, photo processing and email sendin
 api/schema.sql             database tables (created automatically)
 api/config.sample.php      template for api/config.php (your passwords)
 share.php                  link previews for shared posts
+setup.php                  one-time setup page (locks itself once done)
 uploads/                   photos people post (kept on the server, not in GitHub)
 about/privacy/terms.html   pages AdSense requires
 docs/GROWTH.md             how to get daily users without paying for ads

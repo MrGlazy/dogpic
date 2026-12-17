@@ -5,6 +5,9 @@ declare(strict_types=1);
 function cfg(string $key, $default = null)
 {
     static $c = null;
+    if ($c === null && isset($GLOBALS['DOGPIC_SETUP_CONFIG'])) {
+        $c = $GLOBALS['DOGPIC_SETUP_CONFIG']; // only used by setup.php before config.php exists
+    }
     if ($c === null) {
         $file = __DIR__ . '/config.php';
         if (!is_file($file)) {
