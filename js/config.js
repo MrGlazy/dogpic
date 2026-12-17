@@ -10,10 +10,10 @@ export const CONFIG = {
   backend: "api",
   apiUrl: "api/index.php",
 
-  // Google AdSense. Leave empty until your site is approved.
+  // Google AdSense. Slots left empty show DogPic promos; Auto ads (turned on in AdSense) still work.
   // adsenseClient looks like "ca-pub-1234567890123456".
   // Each slot id comes from AdSense → Ads → By ad unit → Display ads.
-  adsenseClient: "",
+  adsenseClient: "ca-pub-9238066736593356",
   adSlots: {
     feed: "",    // shown after every 6th post in the feed
     sidebar: "", // desktop sidebar
