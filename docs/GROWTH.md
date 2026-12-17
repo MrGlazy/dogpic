@@ -46,7 +46,7 @@ An empty social site looks dead, and nobody posts on a dead site.
 2. **Crawlable breed pages** for Google. Shared posts already get proper link previews through `share.php`; the same PHP trick can give each breed a real page ("Corgi pictures: 1,240 photos from real owners").
 3. **Follow** other users, with a "Following" feed.
 4. **Dog profiles:** several dogs per person, each with their own name, breed and birthday ("Happy birthday Maple!" posts).
-5. **Email digests:** a weekly "your dog's week on DogPic" email, using the mail setup that already sends login codes.
+5. **Email digests:** a weekly "your dog's week on DogPic" email, using the mail setup that already sends verification codes.
 
 ## Numbers to watch each week
 - **Daily active users**, and the share of them who **also came yesterday** (aim for 20%+)

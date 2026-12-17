@@ -197,7 +197,7 @@ if (!$locked && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     <label>Database user<input name="db_user" value="<?= $h($v['db_user']) ?>" required placeholder="u123456789_dogpic"></label>
     <label>Database password<input name="db_pass" type="password" required></label>
 
-    <h2>Mailbox for login codes</h2>
+    <h2>Mailbox for verification codes</h2>
     <p class="muted small">From hPanel → E-mails. Login codes are sent from this address.</p>
     <label>Mailbox address<input name="mail_user" type="email" value="<?= $h($v['mail_user']) ?>" required placeholder="hello@dogpic.net"></label>
     <label>Mailbox password<input name="mail_pass" type="password" required></label>

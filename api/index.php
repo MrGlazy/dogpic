@@ -23,69 +23,106 @@ switch ("$method $route") {
         db();
         json_out(['ok' => true]);
 
-    // ---------- Login with an emailed 6-digit code ----------
+    // ---------- Sign up, log in, verify email, forgot password ----------
 
     case 'GET session':
         $u = current_user();
         json_out(['user' => $u ? user_out($u) : null]);
 
-    case 'POST auth/request':
-        $email = strtolower(text_in(body(), 'email', 190, 'Email'));
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n<>]/', $email)) {
-            fail(400, 'Please enter a valid email address.');
+    case 'POST auth/signup':
+        $name = strtolower(ltrim(text_in(body(), 'username', 21, 'Username'), '@'));
+        if (!preg_match(USERNAME_RE, $name)) {
+            fail(400, 'Usernames are 3–20 characters: letters, numbers and _ only.');
         }
-        rate_limit('code-all', 1000, 3600, 'Lots of people are logging in right now. Please try again in a few minutes.');
-        rate_limit('code-ip:' . client_ip(), 20, 3600);
-        rate_limit('code-email:' . $email, 5, 3600, 'We already sent several codes to this email. Please wait a while, then try again.');
-        $code = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
-        q('INSERT INTO login_codes (email, code_hash, attempts, expires_at) VALUES (?, ?, 0, ?)
-           ON DUPLICATE KEY UPDATE code_hash = VALUES(code_hash), attempts = 0, expires_at = VALUES(expires_at)',
-            [$email, code_hash($email, $code), gmdate('Y-m-d H:i:s', time() + 600)]);
-        $site = (string) cfg('site_url', 'https://dogpic.net');
-        $text = "Your DogPic login code is: $code\n\nIt expires in 10 minutes. If you didn't ask for this, you can ignore this email.\n\n$site";
-        $html = '<div style="font-family:Arial,sans-serif;max-width:460px;margin:auto;padding:24px;color:#2b2118">'
-            . '<h2 style="margin:0 0 12px">🐶 Your DogPic login code</h2>'
-            . '<p style="font-size:15px">Enter this code to log in:</p>'
-            . '<p style="font-size:34px;font-weight:bold;letter-spacing:8px;background:#fff3e8;border-radius:12px;padding:14px 0;text-align:center;margin:16px 0">' . $code . '</p>'
-            . '<p style="font-size:13px;color:#7a6a5c">It expires in 10 minutes. If you didn\'t ask for this, you can ignore this email.</p>'
-            . '<p style="font-size:13px;color:#7a6a5c"><a href="' . htmlspecialchars($site) . '" style="color:#e85d27">' . htmlspecialchars(parse_url($site, PHP_URL_HOST) ?: $site) . '</a></p></div>';
-        try {
-            send_mail($email, "$code is your DogPic code", $text, $html);
-        } catch (Throwable $e) {
-            error_log('DogPic mail: ' . $e->getMessage());
-            fail(502, "We couldn't send the email right now. Please try again in a minute.");
+        $email = email_in();
+        $password = password_in();
+        rate_limit('signup-ip:' . client_ip(), 15, 3600);
+        if (in_array($name, RESERVED, true)) {
+            fail(409, 'That username is taken. Try another!');
+        }
+        $existing = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
+        if ($existing && $existing['email_verified']) {
+            fail(409, 'There is already an account with this email. Log in instead, or tap “Forgot password?”.');
+        }
+        // Free usernames held by sign-ups that were never verified within a day.
+        q('DELETE FROM users WHERE username = ? AND email_verified = 0 AND created_at < ?', [$name, gmdate('Y-m-d H:i:s', time() - 86400)]);
+        $owner = q('SELECT email FROM users WHERE username = ?', [$name])->fetchColumn();
+        if ($owner !== false && $owner !== $email) {
+            fail(409, 'That username is taken. Try another!');
+        }
+        $hash = password_hash($password, PASSWORD_DEFAULT);
+        if ($existing) {
+            q('UPDATE users SET username = ?, password_hash = ? WHERE id = ?', [$name, $hash, $existing['id']]);
+        } else {
+            q('INSERT INTO users (email, username, password_hash, email_verified, created_at) VALUES (?, ?, ?, 0, ?)', [$email, $name, $hash, now()]);
+        }
+        send_code($email, 'verify');
+        json_out(['needsVerification' => true, 'email' => $email]);
+
+    case 'POST auth/verify':
+        $email = email_in();
+        $user = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
+        if (!$user) {
+            fail(400, 'That code has expired. Please sign up again.');
+        }
+        use_code($email, 'verify');
+        q('UPDATE users SET email_verified = 1 WHERE id = ?', [$user['id']]);
+        start_session($user);
+
+    case 'POST auth/resend':
+        $email = email_in();
+        $user = q('SELECT email_verified FROM users WHERE email = ?', [$email])->fetch();
+        if ($user && !$user['email_verified']) {
+            send_code($email, 'verify');
         }
         json_out(['sent' => true]);
 
-    case 'POST auth/verify':
-        $email = strtolower(text_in(body(), 'email', 190, 'Email'));
-        $code = preg_replace('/\D/', '', (string) (body()['code'] ?? ''));
-        rate_limit('verify-ip:' . client_ip(), 40, 3600);
-        $row = q('SELECT code_hash, attempts, expires_at FROM login_codes WHERE email = ?', [$email])->fetch();
-        if (!$row || strtotime($row['expires_at'] . ' UTC') < time()) {
-            fail(400, 'That code has expired. Tap “Send a new code”.');
+    case 'POST auth/login':
+        $login = strtolower(ltrim(text_in(body(), 'login', 190, 'Email or username'), '@'));
+        $password = (string) (body()['password'] ?? '');
+        rate_limit('login-ip:' . client_ip(), 30, 900, 'Too many login attempts. Please wait 15 minutes and try again.');
+        rate_limit('login-acct:' . $login, 10, 900, 'Too many login attempts for this account. Please wait 15 minutes, or tap “Forgot password?”.');
+        $user = q('SELECT * FROM users WHERE ' . (strpos($login, '@') !== false ? 'email' : 'username') . ' = ?', [$login])->fetch();
+        if ($user && !$user['password_hash']) {
+            fail(400, 'This account doesn\'t have a password yet. Tap “Forgot password?” to set one.');
         }
-        if ((int) $row['attempts'] >= 5) {
-            fail(400, 'Too many wrong tries. Tap “Send a new code”.');
+        if (!$user || !password_verify($password, $user['password_hash'])) {
+            fail(400, 'That email/username or password is wrong.');
         }
-        if (strlen($code) !== 6 || !hash_equals($row['code_hash'], code_hash($email, $code))) {
-            q('UPDATE login_codes SET attempts = attempts + 1 WHERE email = ?', [$email]);
-            fail(400, "That code isn't right. Check the email and try again.");
-        }
-        q('DELETE FROM login_codes WHERE email = ?', [$email]);
-        $user = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
-        if (!$user) {
-            q('INSERT INTO users (email, created_at) VALUES (?, ?)', [$email, now()]);
-            $user = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
+        if (password_needs_rehash($user['password_hash'], PASSWORD_DEFAULT)) {
+            q('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($password, PASSWORD_DEFAULT), $user['id']]);
         }
         if ($user['is_banned']) {
             fail(403, 'This account has been suspended.');
         }
-        $token = bin2hex(random_bytes(32));
-        q('INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)',
-            [hash('sha256', $token), $user['id'], gmdate('Y-m-d H:i:s', time() + 90 * 86400), now()]);
-        q('DELETE FROM sessions WHERE expires_at < UTC_TIMESTAMP()');
-        json_out(['token' => $token, 'user' => user_out($user)]);
+        if (!$user['email_verified']) {
+            send_code($user['email'], 'verify');
+            json_out(['needsVerification' => true, 'email' => $user['email']]);
+        }
+        start_session($user);
+
+    case 'POST auth/forgot':
+        $email = email_in();
+        $user = q('SELECT is_banned FROM users WHERE email = ?', [$email])->fetch();
+        if ($user && !$user['is_banned']) {
+            send_code($email, 'reset');
+        } else {
+            rate_limit('code-ip:' . client_ip(), 20, 3600); // same limit either way, so this can't be used to probe for accounts
+        }
+        json_out(['sent' => true]);
+
+    case 'POST auth/reset':
+        $email = email_in();
+        $password = password_in();
+        $user = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
+        if (!$user) {
+            fail(400, 'That code has expired. Tap “Send a new code”.');
+        }
+        use_code($email, 'reset');
+        // A new password logs out every other device, and proves the email belongs to them.
+        q('UPDATE users SET password_hash = ?, email_verified = 1 WHERE id = ?', [password_hash($password, PASSWORD_DEFAULT), $user['id']]);
+        q('DELETE FROM sessions WHERE user_id = ?', [$user['id']]);
+        start_session($user);
 
     case 'POST auth/logout':
         $token = $_SERVER['HTTP_X_AUTH_TOKEN'] ?? '';

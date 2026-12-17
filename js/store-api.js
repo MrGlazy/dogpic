@@ -1,13 +1,18 @@
 // js/store-api.js
 // LIVE backend: talks to the PHP API in /api on your Hostinger server.
-import { computeStats } from "./badges.js";
-import { cleanUsername, checkPostInput } from "./store.js";
+import { computeStats } from "./badges.js?v=5";
+import { cleanUsername, checkPostInput } from "./store.js?v=5";
 
 const TOKEN_KEY = "dp_token";
 
 export function createApiStore(cfg) {
   let session = null;
   const token = () => localStorage.getItem(TOKEN_KEY) || "";
+  const keep = data => {
+    localStorage.setItem(TOKEN_KEY, data.token);
+    session = data.user;
+    return { user: session };
+  };
 
   async function call(route, { method = "GET", params, json, form } = {}) {
     const url = new URL(cfg.apiUrl, location.href);
@@ -48,20 +53,32 @@ export function createApiStore(cfg) {
 
     async getSession() { return session; },
 
-    // Step 1: email a 6-digit code.
-    async signIn(email) {
-      email = String(email || "").trim();
-      if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("Please enter a valid email address.");
-      await call("auth/request", { json: { email } });
-      return { codeSent: true };
+    // Sign up → we email a code → verifyEmail() finishes it.
+    async signUp({ username, email, password }) {
+      return await call("auth/signup", { json: { username: cleanUsername(username), email: String(email).trim(), password } });
     },
 
-    // Step 2: check the code and start a session.
-    async verifyCode(email, code) {
-      const data = await call("auth/verify", { json: { email: String(email).trim(), code: String(code) } });
-      localStorage.setItem(TOKEN_KEY, data.token);
-      session = data.user;
-      return session;
+    // Returns { needsVerification, email } if the email isn't verified yet, otherwise logs in.
+    async logIn(login, password) {
+      const data = await call("auth/login", { json: { login: String(login).trim(), password } });
+      if (data.needsVerification) return data;
+      return keep(data);
+    },
+
+    async verifyEmail(email, code) {
+      return keep(await call("auth/verify", { json: { email, code: String(code) } }));
+    },
+
+    async resendCode(email) { await call("auth/resend", { json: { email } }); },
+
+    async forgotPassword(email) {
+      email = String(email || "").trim();
+      if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("Please enter a valid email address.");
+      await call("auth/forgot", { json: { email } });
+    },
+
+    async resetPassword(email, code, password) {
+      return keep(await call("auth/reset", { json: { email, code: String(code), password } }));
     },
 
     async signOut() {

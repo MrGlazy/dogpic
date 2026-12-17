@@ -20,12 +20,15 @@ RedirectMatch 404 /\.git
   Header always set X-Frame-Options "SAMEORIGIN"
 </IfModule>
 
-# Let browsers cache styles, scripts and icons for a day.
+# Browsers re-check the site's code on every visit (a quick "has it changed?" request),
+# so updates show up straight away instead of after a day. Icons can be cached longer.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|js|css|webmanifest)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>
 <IfModule mod_expires.c>
   ExpiresActive On
-  ExpiresByType text/css "access plus 1 day"
-  ExpiresByType text/javascript "access plus 1 day"
-  ExpiresByType application/javascript "access plus 1 day"
   ExpiresByType image/png "access plus 7 days"
   ExpiresByType image/svg+xml "access plus 7 days"
 </IfModule>
