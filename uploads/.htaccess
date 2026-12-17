@@ -1,0 +1,9 @@
+# Photos only. Nothing in this folder can ever run as code.
+Options -Indexes
+<FilesMatch "\.(?!(jpe?g|png|webp)$)[^.]+$">
+  Require all denied
+</FilesMatch>
+<IfModule mod_headers.c>
+  Header set X-Content-Type-Options "nosniff"
+  Header set Cache-Control "public, max-age=31536000, immutable"
+</IfModule>

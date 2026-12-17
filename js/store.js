@@ -1,15 +1,15 @@
 // js/store.js
-// Picks the data backend: Supabase when configured, otherwise demo mode (browser storage).
-// Both backends expose the same functions, so the rest of the app doesn't care which runs.
+// Picks the data backend: your Hostinger server (PHP + MySQL), or demo mode (browser storage).
+// Both expose the same functions, so the rest of the app doesn't care which runs.
 import { CONFIG } from "./config.js";
 
 export async function createStore() {
-  if (CONFIG.supabaseUrl && CONFIG.supabaseAnonKey) {
-    const { createSupabaseStore } = await import("./store-supabase.js");
-    return createSupabaseStore(CONFIG);
+  if (CONFIG.backend === "demo") {
+    const { createLocalStore } = await import("./store-local.js");
+    return createLocalStore();
   }
-  const { createLocalStore } = await import("./store-local.js");
-  return createLocalStore();
+  const { createApiStore } = await import("./store-api.js");
+  return createApiStore(CONFIG);
 }
 
 export const USERNAME_RE = /^[a-z0-9_]{3,20}$/;

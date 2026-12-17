@@ -1,0 +1,4 @@
+# Server secrets and user uploads live only on the server.
+api/config.php
+uploads/*
+!uploads/.htaccess

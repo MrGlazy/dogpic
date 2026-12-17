@@ -1,0 +1,26 @@
+Options -Indexes
+ErrorDocument 404 /404.html
+
+# Hostinger's Git deploy keeps a .git folder in public_html: never serve it.
+RedirectMatch 404 /\.git
+
+# Docs, notes and repo files aren't part of the site.
+<FilesMatch "\.(md|sql|sample\.php)$|^\.gitignore$">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set X-Frame-Options "SAMEORIGIN"
+</IfModule>
+
+# Let browsers cache styles, scripts and icons for a day.
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType text/css "access plus 1 day"
+  ExpiresByType text/javascript "access plus 1 day"
+  ExpiresByType application/javascript "access plus 1 day"
+  ExpiresByType image/png "access plus 7 days"
+  ExpiresByType image/svg+xml "access plus 7 days"
+</IfModule>

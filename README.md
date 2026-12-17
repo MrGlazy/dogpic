@@ -2,87 +2,106 @@
 
 Share your dog with the world. DogPic is a free social site for dog photos: post your pup, like and comment, filter by breed, collect badges, and enter the daily photo challenge.
 
+It runs on ordinary **Hostinger web hosting** (PHP + MySQL). There's nothing to install and no build step.
+
 ## Features
 
+- **Email login with a 6-digit code:** no passwords. Codes expire after 10 minutes and lock after 5 wrong tries.
 - **Feed** with infinite scroll, sorted by *New*, *Top this week* or *All-time*
-- **Breed filters** (popular-breed chips and a full breed list) and **search**
-- **Likes** (one per person), **comments**, **share** button (native share on phones, copy link elsewhere)
+- **Breed filters** and **search** (by dog name, breed, caption or username)
+- **Likes**, **comments**, and a **share** button. Shared links show the dog's photo as the preview on WhatsApp, Facebook, X and other apps.
 - **Profiles** with stats and **13 badges** that show progress bars until unlocked
-- **Daily photo challenge**: a new theme every day (UTC), with yesterday's winner crowned
-- **Dog of the Day**: yesterday's most-liked photo, shown in the sidebar
-- **Visit streak** 🔥 in the header, which rewards people for coming back daily
-- **Top dogs** leaderboard: top pups, most-loved breeds and top dog parents this week
-- **Report** button and server-side rules for moderation
-- **Ad slots** (Google AdSense) in the feed, the sidebar and under posts. Until AdSense is set up, they show promos for DogPic's own features.
-- Works on phones (bottom tab bar, add to home screen), and photos are shrunk before upload to save data and storage
+- **Daily photo challenge** (new theme every day), **Dog of the Day**, a 🔥 **visit streak** and a weekly **Top dogs** page
+- **Moderation:** a report button, posts hidden automatically after 3 reports, and an **admin page** to approve, hide or delete posts and ban users
+- **Privacy:** "Delete my account" on the profile page; photos are re-saved on the server, which removes hidden data such as GPS location
+- **Protection against abuse:** limits on login codes, posts, comments, likes and reports; only real photos are accepted
+- **Ad slots** (Google AdSense) in the feed, the sidebar and under posts
+- Works on phones (bottom tab bar, add to home screen)
 
-No framework and no build step: plain HTML, CSS and JavaScript modules.
+## Put it live on Hostinger
 
-## Try it locally
+You need a Hostinger **web hosting** plan (Premium, Business or similar) with dogpic.net added to it. About 30 minutes. The menu names below are from hPanel, Hostinger's control panel.
 
-```bash
-python3 -m http.server 8000
-```
+### 1. Domain and HTTPS
+1. If dogpic.net was bought somewhere else, change its nameservers to the ones hPanel shows under **Domains**, then wait for it to connect (can take a few hours).
+2. **Security → SSL:** install the free SSL certificate for dogpic.net, then turn on **Force HTTPS**.
+3. **Advanced → PHP Configuration:** pick PHP **8.1 or newer**.
 
-Then open http://localhost:8000. With no backend configured, the site runs in **demo mode**: everything works, but posts live only in your own browser.
+### 2. Put the files on the server (auto-updates from GitHub)
+1. **Files → File Manager → public_html:** delete the default files (such as `default.php`). The folder must be empty.
+2. **Advanced → Git:** add a repository:
+   - Repository: `https://github.com/MrGlazy/dogpic.git`
+   - Branch: `main`
+   - Directory: leave empty (installs into `public_html`)
+3. Click **Deploy**. Then turn on **Auto deployment** and add the webhook URL it shows to GitHub (repo **Settings → Webhooks → Add webhook**, paste the URL, keep the defaults). From now on, every change merged into `main` goes live by itself.
 
-## Go live
+### 3. Database
+**Databases → Management:** create a new MySQL database and user. Write down the **database name**, **username** and **password**. You don't need to create any tables: DogPic creates them itself the first time it runs.
 
-Everything below has a free tier that's plenty to start.
+### 4. Email account for login codes
+**Emails:** create a mailbox such as `hello@dogpic.net` and write down its password. DogPic sends login codes from it, and the About, Privacy and Terms pages tell people to contact you there.
 
-### 1. Database, logins and photo storage (Supabase)
+### 5. Settings file
+1. In **File Manager → public_html/api**, copy `config.sample.php` and name the copy `config.php`.
+2. Edit `config.php` and fill in:
+   - the database name, user and password from step 3
+   - the mailbox address and password from step 4
+   - `secret`: a long random string (40+ characters from any password generator)
+   - `admin_emails`: the email address *you* will log in with, so you get the admin page
 
-1. Create a project at [supabase.com](https://supabase.com).
-2. Open **SQL Editor → New query**, paste all of [`supabase/schema.sql`](supabase/schema.sql), then click **Run**.
-3. Under **Authentication → URL Configuration**, set **Site URL** to `https://dogpic.net`. Add `http://localhost:8000` to **Redirect URLs** if you want to test locally.
-4. Under **Project Settings → API**, copy the **Project URL** and the **anon public** key into `js/config.js`:
-   ```js
-   supabaseUrl: "https://xxxx.supabase.co",
-   supabaseAnonKey: "eyJ...",
-   ```
-   The anon key is designed to be public. The security rules in `schema.sql` decide what each user can do.
-5. (Recommended) Supabase's built-in email sender is limited to a few emails an hour. Under **Authentication → SMTP Settings**, plug in a free sender such as [Resend](https://resend.com) or Brevo before you launch.
+`config.php` stays only on your server. It's never uploaded to GitHub, and the server refuses to show it to visitors.
 
-People log in with a magic link sent to their email (no passwords), then pick a username.
+### 6. Check it works
+1. Open `https://dogpic.net/api/index.php?r=ping`. You should see `{"ok":true}`.
+2. Open `https://dogpic.net`, tap **Log in**, enter your email and type in the code you get.
+3. Post a photo. On your profile you'll see a **🛡️ Admin** button.
+4. Send a test login to [mail-tester.com](https://www.mail-tester.com) to check your emails won't land in spam. If the score is low, check that **Emails → DNS settings** shows SPF, DKIM and DMARC as set up. Hostinger sets them automatically when the domain uses its nameservers.
 
-### 2. Hosting on dogpic.net (free)
+### If something doesn't work
+| What you see | What to do |
+|---|---|
+| "DogPic is not set up yet: api/config.php is missing" | Do step 5. |
+| "We couldn't reach the database" | Check the database name, user and password in `config.php`. |
+| "We couldn't send the email" | Check the mailbox address and password in `config.php`. If port 465 is blocked, try `'smtp_port' => 587, 'smtp_secure' => 'tls'`. |
+| Photos won't upload | **File Manager:** make sure the `uploads` folder exists and its permissions are `755`. |
 
-**GitHub Pages:** go to the repo's **Settings → Pages**, choose *Deploy from a branch*, pick `main` and `/ (root)`. The `CNAME` file already says `dogpic.net`. At your domain registrar, add the DNS records GitHub lists (four `A` records for the bare domain, plus a `CNAME` for `www` pointing to `<your-username>.github.io`), then tick **Enforce HTTPS**.
+Error details go to the PHP error log (**Advanced → PHP Configuration**, or the `error_log` file inside `public_html/api`).
 
-**Cloudflare Pages** works too (connect the repo, no build command, output directory `/`). Cloudflare can also give you a free `hello@dogpic.net` inbox forward via *Email Routing*. The About, Privacy and Terms pages use that address.
+## Moderation
+- On any post, people can tap **⋯ → Report**. Once 3 different people report a post, it's hidden automatically (change this with `auto_hide_reports` in `config.php`).
+- Open **your profile → 🛡️ Admin** to see reported and hidden posts. From there: **Approve** (show it again), **Hide**, **Delete post**, or **Ban user** (logs them out, blocks them, and deletes all their posts).
+- To add more admins, add their emails to `admin_emails`.
 
-### 3. Ads (Google AdSense)
-
-1. Apply at [adsense.google.com](https://adsense.google.com) once the site is live with real posts. Google rejects empty sites, so get some activity first.
+## Ads (Google AdSense)
+1. Apply at [adsense.google.com](https://adsense.google.com) once the site has real posts. Google rejects empty sites.
 2. Once approved:
-   - paste your publisher id (`ca-pub-…`) into `adsenseClient` in `js/config.js`
-   - create three **Display** ad units and paste their slot ids into `adSlots`
+   - put your publisher id (`ca-pub-…`) into `adsenseClient` in `js/config.js`
+   - create three **Display** ad units and put their slot ids into `adSlots`
    - replace the contents of `ads.txt` with the line AdSense gives you
 3. In AdSense, go to **Privacy & messaging** and turn on the GDPR consent message (free). Google requires it for visitors in Europe and the UK.
 
-How often feed ads appear is set by `adEvery` in `js/config.js` (default: after every 6 posts). Don't go much denser than that, or people will leave.
+## Backups
+Hostinger makes automatic backups (**Files → Backups**). Photos live in `public_html/uploads`, and everything else is in the database. Download a copy of both now and then.
 
-### Moderation
-
-Reports land in the `reports` table (Supabase → Table Editor). To remove a post, delete its row from `posts`; its likes, comments and reports go with it.
+## Try it without a server
+Set `backend: "demo"` in `js/config.js`, then run `python3 -m http.server 8000` and open http://localhost:8000. Everything works, but posts stay in your own browser. Set it back to `"api"` before going live.
 
 ## Files
-
 ```
-index.html              the app shell
-css/styles.css          all styles
-js/app.js               pages and interactions
-js/config.js            ← your settings (Supabase, AdSense)
-js/store-supabase.js    live backend
-js/store-local.js       demo backend (browser storage)
-js/badges.js            badge rules
-js/challenge.js         the 30 daily challenge themes
-js/ads.js               ad slots and house promos
-supabase/schema.sql     database tables and security rules
-about/privacy/terms.html  pages AdSense requires
-docs/GROWTH.md          how to get daily users without paying for ads
+index.html                 the app shell
+css/styles.css             all styles
+js/config.js               front-end settings (AdSense, demo/live)
+js/app.js                  pages and interactions
+js/store-api.js            talks to the PHP API
+js/store-local.js          demo mode (browser storage)
+js/badges.js, challenge.js badge rules and the 30 daily challenge themes
+js/ads.js                  ad slots and house promos
+api/index.php              the API: login, posts, likes, comments, profiles, moderation
+api/lib.php                database, security, photo processing and email sending
+api/schema.sql             database tables (created automatically)
+api/config.sample.php      template for api/config.php (your passwords)
+share.php                  link previews for shared posts
+uploads/                   photos people post (kept on the server, not in GitHub)
+about/privacy/terms.html   pages AdSense requires
+docs/GROWTH.md             how to get daily users without paying for ads
 ```
-
-## Growing the site
-
-See [docs/GROWTH.md](docs/GROWTH.md).
