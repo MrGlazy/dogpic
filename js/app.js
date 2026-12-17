@@ -13,7 +13,8 @@ const view = $("#view");
 const enc = encodeURIComponent;
 const go = path => { location.hash = "#/" + path; };
 const loading = `<div class="loading" role="status"><span class="spinner"></span>Fetching pups…</div>`;
-const postUrl = id => `${CONFIG.siteUrl}/#/p/${id}`;
+// Live posts share through share.php so Facebook, WhatsApp, etc. show the dog's photo in the preview.
+const postUrl = id => store?.mode === "live" ? `${CONFIG.siteUrl}/share.php?p=${enc(id)}` : `${CONFIG.siteUrl}/#/p/${enc(id)}`;
 // Shown in place of any photo that fails to load.
 const BROKEN_IMG = "data:image/svg+xml," + encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#ffe8dc"/>` +
@@ -42,7 +43,8 @@ async function boot() {
     me = await store.getSession();
   } catch (e) {
     console.error(e);
-    view.innerHTML = errorBox("We couldn't connect to DogPic. Please refresh in a moment.");
+    view.innerHTML = errorBox(e.message && !/fetch|network/i.test(e.message)
+      ? e.message : "We couldn't connect to DogPic. Please refresh in a moment.");
     return;
   }
   if (store.mode === "demo") $("#demoBanner").hidden = false;
@@ -79,6 +81,7 @@ async function route() {
       case "challenge": return await renderChallenge();
       case "top": return await renderLeaderboard();
       case "login": return renderLogin();
+      case "admin": return await renderAdmin();
       default: return await renderFeed({});
     }
   } catch (e) {
@@ -467,6 +470,7 @@ async function renderProfile(username) {
       </div>
       <div class="ph-actions">
         <button id="shareProfile" class="btn small">📤 Share</button>
+        ${isMe && me.isAdmin ? `<a class="btn small" href="#/admin">🛡️ Admin</a>` : ""}
         ${isMe ? `<button id="signOut" class="btn small ghost">Log out</button>` : ""}
       </div>
     </section>
@@ -487,7 +491,23 @@ async function renderProfile(username) {
         </div>`).join("")}</div>
     </section>
     <h2>${isMe ? "Your pups" : `@${esc(user.username)}'s pups`}</h2>
-    <div id="userGrid" class="grid">${loading}</div>`;
+    <div id="userGrid" class="grid">${loading}</div>
+    ${isMe && store.deleteAccount ? `<p class="danger-zone"><button id="deleteAccount" class="btn small ghost danger">Delete my account</button></p>` : ""}`;
+  $("#deleteAccount")?.addEventListener("click", async () => {
+    const r = await ask({
+      title: "Delete your account?",
+      html: `<p>Your profile, photos, likes and comments will be permanently deleted. This can't be undone.</p>`,
+      actions: [{ label: "Delete everything", value: "yes", kind: "danger" }, { label: "Keep my account", value: "" }],
+    });
+    if (r.value !== "yes") return;
+    try {
+      await store.deleteAccount();
+      me = null;
+      renderUserSlot();
+      toast("Your account has been deleted.");
+      go("");
+    } catch (e) { toast(e.message); }
+  });
   $("#shareProfile").onclick = () => copyText(`${CONFIG.siteUrl}/#/u/${enc(user.username)}`);
   $("#signOut")?.addEventListener("click", async () => {
     await store.signOut();
@@ -636,24 +656,139 @@ function renderLogin() {
     return;
   }
 
-  view.innerHTML = `<section class="card form-card">
-    <h1>Join DogPic</h1>
-    <p class="muted">No password needed. We'll email you a magic link.</p>
-    <form id="loginForm"><label>Email<input name="email" type="email" required placeholder="you@example.com" autocomplete="email"></label>
-    <button class="btn primary block">Send my link</button></form></section>`;
-  $("#loginForm").onsubmit = async e => {
-    e.preventDefault();
-    const btn = e.target.querySelector("button");
-    btn.disabled = true;
-    try {
-      await store.signIn(e.target.email.value);
-      view.innerHTML = `<section class="card center"><p class="big-emoji">📬</p><h1>Check your email</h1>
-        <p>We sent a login link to <strong>${esc(e.target.email.value)}</strong>. Open it on this device.</p></section>`;
-    } catch (err) {
-      toast(err.message);
-      btn.disabled = false;
-    }
-  };
+  renderEmailStep();
+
+  function renderEmailStep(prefill = "") {
+    view.innerHTML = `<section class="card form-card">
+      <h1>Log in or sign up</h1>
+      <p class="muted">No password needed. We'll email you a 6-digit code.</p>
+      <form id="emailForm"><label>Email<input name="email" type="email" required placeholder="you@example.com"
+        autocomplete="email" value="${esc(prefill)}"></label>
+      <button class="btn primary block">Send my code</button></form></section>`;
+    const form = $("#emailForm");
+    form.email.focus();
+    form.onsubmit = async e => {
+      e.preventDefault();
+      const btn = form.querySelector("button");
+      btn.disabled = true;
+      btn.textContent = "Sending…";
+      const email = form.email.value.trim();
+      try {
+        await store.signIn(email);
+        renderCodeStep(email);
+      } catch (err) {
+        toast(err.message);
+        btn.disabled = false;
+        btn.textContent = "Send my code";
+      }
+    };
+  }
+
+  function renderCodeStep(email) {
+    view.innerHTML = `<section class="card form-card">
+      <p class="big-emoji center">📬</p>
+      <h1 class="center">Check your email</h1>
+      <p class="center">We sent a 6-digit code to <strong>${esc(email)}</strong>.<br>
+        <span class="muted small">Can't find it? Check your spam folder.</span></p>
+      <form id="codeForm">
+        <label>Your code<input name="code" class="code-input" inputmode="numeric" autocomplete="one-time-code"
+          pattern="[0-9 ]{6,7}" maxlength="7" required placeholder="123456"></label>
+        <button class="btn primary block">Log in</button>
+      </form>
+      <p class="center code-links">
+        <button id="resend" class="btn small ghost" disabled>Send a new code</button>
+        <button id="changeEmail" class="btn small ghost">Use a different email</button>
+      </p></section>`;
+    const form = $("#codeForm");
+    const input = form.code;
+    input.focus();
+    const submit = async () => {
+      const code = input.value.replace(/\D/g, "");
+      if (code.length !== 6) return toast("The code has 6 digits.");
+      const btn = form.querySelector("button");
+      btn.disabled = true;
+      try {
+        me = await store.verifyCode(email, code);
+        renderUserSlot();
+        if (me.needsUsername) return renderLogin();
+        await afterLogin();
+      } catch (err) {
+        toast(err.message);
+        btn.disabled = false;
+        input.select();
+      }
+    };
+    form.onsubmit = e => { e.preventDefault(); submit(); };
+    input.oninput = () => { if (input.value.replace(/\D/g, "").length === 6) submit(); };
+
+    // Resend is allowed after 30 seconds.
+    const resend = $("#resend");
+    let wait = 30;
+    const tick = setInterval(() => {
+      if (!document.body.contains(resend)) return clearInterval(tick);
+      wait--;
+      resend.textContent = wait > 0 ? `Send a new code (${wait}s)` : "Send a new code";
+      if (wait <= 0) { resend.disabled = false; clearInterval(tick); }
+    }, 1000);
+    resend.onclick = async () => {
+      resend.disabled = true;
+      try { await store.signIn(email); toast("New code sent 📬"); renderCodeStep(email); }
+      catch (err) { toast(err.message); resend.disabled = false; }
+    };
+    $("#changeEmail").onclick = () => renderEmailStep(email);
+  }
+}
+
+// ---------- Admin: review reported posts ----------
+async function renderAdmin() {
+  const t = ++renderId;
+  document.title = "Admin · DogPic";
+  if (!me?.isAdmin || !store.adminReports) {
+    view.innerHTML = errorBox("This page is only for DogPic admins.");
+    return;
+  }
+  view.innerHTML = `<h1>🛡️ Reported posts</h1>${loading}`;
+  const posts = await store.adminReports();
+  if (t !== renderId) return;
+  view.innerHTML = `<h1>🛡️ Reported posts</h1>
+    <p class="muted">Posts are hidden automatically once enough people report them. Approve to show a post again.</p>
+    <div id="adminList" class="admin-list">${posts.length ? "" : `<section class="card center"><p>Nothing to review. 🎉</p></section>`}</div>`;
+  const list = $("#adminList");
+  for (const p of posts) {
+    const row = document.createElement("section");
+    row.className = "card admin-row";
+    row.innerHTML = `
+      <a href="#/p/${enc(p.id)}"><img src="${esc(p.image)}" alt="" loading="lazy"></a>
+      <div class="admin-info">
+        <strong>${esc(p.dogName)}</strong> <span class="muted">${esc(p.breed)} · @${esc(p.username)} · ${timeAgo(p.createdAt)}</span>
+        ${p.caption ? `<p class="caption">${esc(p.caption)}</p>` : ""}
+        <p class="small">${p.hidden ? `<span class="status hidden">Hidden</span>` : `<span class="status">Visible</span>`}
+          ${p.reports} report${p.reports === 1 ? "" : "s"}: ${p.reasons.map(esc).join(", ") || "none"}</p>
+        <div class="admin-actions">
+          <button class="btn small" data-a="approve">✅ Approve</button>
+          ${p.hidden ? "" : `<button class="btn small" data-a="hide">🙈 Hide</button>`}
+          <button class="btn small danger" data-a="delete">🗑️ Delete post</button>
+          <button class="btn small danger" data-a="ban">⛔ Ban user</button>
+        </div>
+      </div>`;
+    row.querySelectorAll("[data-a]").forEach(b => b.onclick = async () => {
+      const a = b.dataset.a;
+      if (a === "ban") {
+        const r = await ask({
+          title: `Ban @${p.username}?`,
+          html: "<p>They'll be logged out, can't log in again, and all their posts are deleted.</p>",
+          actions: [{ label: "Ban", value: "yes", kind: "danger" }, { label: "Cancel", value: "" }],
+        });
+        if (r.value !== "yes") return;
+      }
+      try {
+        await store.adminAction(p.id, a);
+        toast({ approve: "Approved", hide: "Hidden", delete: "Deleted", ban: "User banned" }[a]);
+        renderAdmin();
+      } catch (e) { toast(e.message); }
+    });
+    list.append(row);
+  }
 }
 
 // ---------- Daily challenge ----------

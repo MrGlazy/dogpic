@@ -1,0 +1,138 @@
+// js/store-api.js
+// LIVE backend: talks to the PHP API in /api on your Hostinger server.
+import { computeStats } from "./badges.js";
+import { cleanUsername, checkPostInput } from "./store.js";
+
+const TOKEN_KEY = "dp_token";
+
+export function createApiStore(cfg) {
+  let session = null;
+  const token = () => localStorage.getItem(TOKEN_KEY) || "";
+
+  async function call(route, { method = "GET", params, json, form } = {}) {
+    const url = new URL(cfg.apiUrl, location.href);
+    url.searchParams.set("r", route);
+    for (const [k, v] of Object.entries(params || {})) {
+      if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, v);
+    }
+    const headers = {};
+    if (token()) headers["X-Auth-Token"] = token();
+    let body;
+    if (json) { headers["Content-Type"] = "application/json"; body = JSON.stringify(json); }
+    if (form) body = form;
+    let res;
+    try {
+      res = await fetch(url, { method: json || form ? "POST" : method, headers, body });
+    } catch {
+      throw new Error("Network problem. Check your connection and try again.");
+    }
+    let data = null;
+    try { data = await res.json(); } catch { /* not JSON */ }
+    if (res.status === 401 && token()) {
+      localStorage.removeItem(TOKEN_KEY); // session expired or revoked
+      session = null;
+    }
+    if (!res.ok || !data) throw new Error(data?.error || `Server error (${res.status}). Please try again.`);
+    return data;
+  }
+
+  return {
+    mode: "live",
+    maxImageSize: 1600,
+
+    async init() {
+      const { user } = await call("session");
+      session = user;
+      if (!user && token()) localStorage.removeItem(TOKEN_KEY);
+    },
+
+    async getSession() { return session; },
+
+    // Step 1: email a 6-digit code.
+    async signIn(email) {
+      email = String(email || "").trim();
+      if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("Please enter a valid email address.");
+      await call("auth/request", { json: { email } });
+      return { codeSent: true };
+    },
+
+    // Step 2: check the code and start a session.
+    async verifyCode(email, code) {
+      const data = await call("auth/verify", { json: { email: String(email).trim(), code: String(code) } });
+      localStorage.setItem(TOKEN_KEY, data.token);
+      session = data.user;
+      return session;
+    },
+
+    async signOut() {
+      try { await call("auth/logout", { json: {} }); } catch { /* already gone */ }
+      localStorage.removeItem(TOKEN_KEY);
+      session = null;
+    },
+
+    async setUsername(raw) {
+      const { user } = await call("username", { json: { username: cleanUsername(raw) } });
+      session = user;
+    },
+
+    async deleteAccount() {
+      await call("account/delete", { json: {} });
+      localStorage.removeItem(TOKEN_KEY);
+      session = null;
+    },
+
+    async listPosts({ breed, q, sort = "new", limit = 12, offset = 0, userId, challengeDate, since, until } = {}) {
+      const { posts } = await call("posts", { params: { breed, q, sort, limit, offset, userId, challengeDate, since, until } });
+      return posts;
+    },
+
+    async getPost(id) {
+      if (!/^\d+$/.test(String(id))) return null;
+      return (await call("post", { params: { id } })).post;
+    },
+
+    async createPost({ blob, dogName, breed, caption, challengeDate }) {
+      checkPostInput({ dogName, breed, caption });
+      const form = new FormData();
+      form.append("photo", blob, "photo.jpg");
+      form.append("dogName", dogName);
+      form.append("breed", breed);
+      form.append("caption", caption);
+      if (challengeDate) form.append("challenge", "1");
+      return (await call("posts", { form })).post;
+    },
+
+    async deletePost(post) { await call("post/delete", { json: { id: post.id } }); },
+
+    async likedSet(ids) {
+      if (!session?.username || !ids.length) return new Set();
+      return new Set((await call("liked", { params: { ids: ids.join(",") } })).ids);
+    },
+
+    async toggleLike(postId, wasLiked) {
+      return (await call("like", { json: { postId, like: !wasLiked } })).likes;
+    },
+
+    async listComments(postId) { return (await call("comments", { params: { postId } })).comments; },
+
+    async addComment(postId, body) {
+      body = body.trim();
+      if (!body || body.length > 500) throw new Error("Comments are 1–500 characters.");
+      return (await call("comment", { json: { postId, body } })).comment;
+    },
+
+    async deleteComment(id) { await call("comment/delete", { json: { id } }); },
+
+    async getProfile(username) {
+      const { profile } = await call("profile", { params: { username } });
+      if (!profile) return null;
+      return { user: profile.user, stats: computeStats(profile.posts, profile.commentCount) };
+    },
+
+    async report(postId, reason) { await call("report", { json: { postId, reason } }); },
+
+    // Admin
+    async adminReports() { return (await call("admin/reports")).posts; },
+    async adminAction(id, action) { await call("admin/post", { json: { id, action } }); },
+  };
+}

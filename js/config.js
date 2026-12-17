@@ -1,17 +1,14 @@
 // js/config.js
-// The only file you need to edit to take DogPic live. See README.md ("Go live").
-//
-// Leave supabaseUrl / supabaseAnonKey empty to run in DEMO MODE: everything works,
-// but posts are stored only in the visitor's own browser.
+// Front-end settings. Server passwords go in api/config.php instead (see README.md).
 
 export const CONFIG = {
   siteName: "DogPic",
   siteUrl: "https://dogpic.net", // used for share links
 
-  // Supabase (free tier is plenty to start). Project Settings → API.
-  // The anon key is meant to be public; security comes from the rules in supabase/schema.sql.
-  supabaseUrl: "",
-  supabaseAnonKey: "",
+  // "api"  = the real site: accounts, posts and photos are stored on your Hostinger server.
+  // "demo" = try the site with no server: posts stay in your own browser only.
+  backend: "api",
+  apiUrl: "api/index.php",
 
   // Google AdSense. Leave empty until your site is approved.
   // adsenseClient looks like "ca-pub-1234567890123456".

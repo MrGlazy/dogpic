@@ -107,6 +107,20 @@ export function createLocalStore() {
     },
 
     async signOut() { db.session = null; save(); },
+
+    async deleteAccount() {
+      const u = requireMe();
+      const mine = new Set(db.posts.filter(p => p.userId === u.id).map(p => p.id));
+      db.posts = db.posts.filter(p => !mine.has(p.id));
+      db.comments = db.comments.filter(c => c.userId !== u.id && !mine.has(c.postId));
+      for (const id of Object.keys(db.likes)) {
+        if (mine.has(id)) delete db.likes[id];
+        else db.likes[id] = db.likes[id].filter(x => x !== u.id);
+      }
+      delete db.users[u.id];
+      db.session = null;
+      save();
+    },
     async setUsername() {},
 
     async listPosts({ breed, q, sort = "new", limit = 12, offset = 0, userId, challengeDate, since, until } = {}) {

@@ -1,0 +1,5 @@
+# Only index.php is reachable; settings, helpers and the schema are not.
+Options -Indexes
+<FilesMatch "^(config\.php|config\.sample\.php|lib\.php|schema\.sql)$">
+  Require all denied
+</FilesMatch>

@@ -1,0 +1,36 @@
+<?php
+// DogPic server settings.
+// 1. Copy this file to api/config.php (same folder) on your Hostinger site.
+// 2. Fill in the values below.
+// config.php is never committed to GitHub, so your passwords stay private.
+
+return [
+    // Your site's address, no slash at the end.
+    'site_url' => 'https://dogpic.net',
+
+    // hPanel → Databases → Management. Create a database and a user, then copy them here.
+    // On Hostinger the host is usually 'localhost'.
+    'db_host' => 'localhost',
+    'db_name' => 'u123456789_dogpic',
+    'db_user' => 'u123456789_dogpic',
+    'db_pass' => 'PUT-YOUR-DATABASE-PASSWORD-HERE',
+
+    // Login codes are sent from this mailbox.
+    // hPanel → Emails → create e.g. hello@dogpic.net, then use its address and password here.
+    'smtp_host' => 'smtp.hostinger.com',
+    'smtp_port' => 465,          // 465 = SSL (Hostinger's default). Use 587 for STARTTLS.
+    'smtp_secure' => 'ssl',      // 'ssl' for 465, 'tls' for 587
+    'smtp_user' => 'hello@dogpic.net',
+    'smtp_pass' => 'PUT-YOUR-EMAIL-PASSWORD-HERE',
+    'mail_from' => 'hello@dogpic.net',
+    'mail_from_name' => 'DogPic',
+
+    // A long random string. Generate one at any password generator (40+ characters).
+    'secret' => 'PUT-A-LONG-RANDOM-STRING-HERE',
+
+    // People who can open the admin page (#/admin) to review reports and remove posts.
+    'admin_emails' => ['you@example.com'],
+
+    // A post is hidden automatically once this many different people report it.
+    'auto_hide_reports' => 3,
+];

@@ -43,10 +43,10 @@ An empty social site looks dead, and nobody posts on a dead site.
 
 ## What to build next (in order)
 1. **Notifications:** "Your dog got 10 likes" and "You're winning today's challenge". This is the strongest daily-return feature missing today. Start with email; add web push later.
-2. **Crawlable post and breed pages** with proper link previews (needs a small server function, e.g. Supabase Edge Functions or Cloudflare Workers, to render page titles and images for Google and for link previews).
+2. **Crawlable breed pages** for Google. Shared posts already get proper link previews through `share.php`; the same PHP trick can give each breed a real page ("Corgi pictures: 1,240 photos from real owners").
 3. **Follow** other users, with a "Following" feed.
 4. **Dog profiles:** several dogs per person, each with their own name, breed and birthday ("Happy birthday Maple!" posts).
-5. **An admin page** for reviewing reports, instead of using the Supabase table editor.
+5. **Email digests:** a weekly "your dog's week on DogPic" email, using the mail setup that already sends login codes.
 
 ## Numbers to watch each week
 - **Daily active users**, and the share of them who **also came yesterday** (aim for 20%+)
