@@ -2,69 +2,71 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DogPic.fun — Wag, Play, Repeat</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"/>
-<style>
-  body { font-family: 'Inter', sans-serif; }
-  .fade-in { animation: fadeIn .4s ease both; }
-  @keyframes fadeIn { from { opacity:0; transform: translateY(6px);} to {opacity:1; transform:none;} }
-  .modal-bg { position: fixed; inset:0; display:none; background:rgba(0,0,0,0.6); align-items:center; justify-content:center; z-index:100;}
-</style>
-</head>
-<body class="bg-gray-100 min-h-screen">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DogPic · Share your dog with the world</title>
+<meta name="description" content="DogPic is a free community for dog lovers. Share photos of your dog, like and comment on pups of every breed, earn badges and join the daily photo challenge.">
+<link rel="canonical" href="https://dogpic.net/">
+<meta name="theme-color" content="#ff7a45">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
 
-<header class="p-4 bg-white shadow sticky top-0 z-50 flex justify-between items-center">
-  <h1 class="text-2xl font-bold">DogPic.fun</h1>
-  <input id="searchInput" type="text" placeholder="Search dogs..." class="px-3 py-2 border rounded-full"/>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="DogPic">
+<meta property="og:title" content="DogPic · Share your dog with the world">
+<meta property="og:description" content="Share your dog's best photos, collect badges and enter the daily photo challenge.">
+<meta property="og:url" content="https://dogpic.net/">
+<meta property="og:image" content="https://dogpic.net/icons/og-image.png">
+<meta name="twitter:card" content="summary_large_image">
+
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"WebSite","name":"DogPic","url":"https://dogpic.net/",
+ "description":"A free community for sharing dog photos."}
+</script>
+
+<link rel="stylesheet" href="css/styles.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+
+<div id="demoBanner" class="demo-banner" hidden>Demo mode: posts are saved in this browser only.</div>
+
+<header class="topbar">
+  <div class="topbar-in">
+    <a class="logo" href="#/"><img src="favicon.svg" alt="" width="30" height="30"> DogPic</a>
+    <form id="searchForm" class="search" role="search">
+      <input id="searchInput" type="search" placeholder="Search dogs & breeds" aria-label="Search dogs and breeds">
+    </form>
+    <nav class="nav" aria-label="Main">
+      <a href="#/" data-nav="feed">Feed</a>
+      <a href="#/challenge" data-nav="challenge">Challenge</a>
+      <a href="#/top" data-nav="top">Top dogs</a>
+    </nav>
+    <span id="streakPill" class="streak-pill">🔥</span>
+    <a class="btn primary post-btn" href="#/new" data-nav="new">＋ Post</a>
+    <div id="userSlot" class="user-slot"></div>
+  </div>
 </header>
 
-<main class="max-w-7xl mx-auto p-6 grid lg:grid-cols-12 gap-8">
-  <section class="lg:col-span-8">
-    <div>
-      <h3 class="font-bold mb-3 text-lg">Categories</h3>
-      <div id="categoryScroll" class="flex flex-wrap gap-3 mb-6"></div>
-    </div>
-
-    <div class="flex items-center justify-between mb-6">
-      <h3 class="text-3xl font-bold">Dogs</h3>
-      <span id="currentLabel">All</span>
-    </div>
-
-    <div id="memeGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"></div>
-  </section>
-
-  <aside class="lg:col-span-4 hidden lg:block space-y-6">
-    <div class="bg-white rounded-3xl shadow-2xl p-6">
-      <h3 class="font-bold text-xl mb-3">Dog of the Day</h3>
-      <div id="dogOfDay" class="rounded-2xl overflow-hidden border border-gray-200"></div>
-    </div>
-  </aside>
-</main>
-
-<div id="modal" class="modal-bg">
-  <div class="bg-white rounded-3xl p-4 max-w-3xl w-full">
-    <div class="flex justify-between items-center mb-4">
-      <span id="modalTitle" class="font-bold text-xl"></span>
-      <button id="modalClose"><i class="fa-solid fa-xmark"></i></button>
-    </div>
-    <img id="modalImage" class="w-full h-64 object-cover mb-4"/>
-    <div class="flex justify-between text-sm text-gray-500 mb-4">
-      <div><strong>Age:</strong> <span id="modalAge"></span></div>
-      <div><strong>Posted:</strong> <span id="modalDate"></span></div>
-    </div>
-    <div class="flex justify-between items-center">
-      <div class="flex gap-2">
-        <button id="likeBtn" class="px-4 py-2 bg-blue-600 text-white rounded-full">Like</button>
-        <button id="shareBtn" class="px-4 py-2 bg-gray-200 rounded-full">Share</button>
-      </div>
-      <span id="likesCount">0 likes</span>
-    </div>
-  </div>
+<div class="layout">
+  <main id="view" class="main"></main>
+  <aside id="sidebar" class="sidebar"></aside>
 </div>
 
-<script src="dog.js"></script>
-<script src="main.js"></script>
+<footer class="site-foot mobile-only">
+  <a href="about.html">About</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a>
+</footer>
+
+<nav class="bottom-nav" aria-label="Mobile">
+  <a href="#/" data-nav="feed"><span aria-hidden="true">🏠</span>Home</a>
+  <a href="#/challenge" data-nav="challenge"><span aria-hidden="true">🎯</span>Challenge</a>
+  <a href="#/new" class="bn-post" data-nav="new"><span aria-hidden="true">＋</span>Post</a>
+  <a href="#/top" data-nav="top"><span aria-hidden="true">🏆</span>Top</a>
+  <a href="#/login" id="navMe" data-nav="me"><span aria-hidden="true">🐾</span>Me</a>
+</nav>
+
+<dialog id="dlg"></dialog>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+<noscript><p class="card center">DogPic needs JavaScript turned on to show the dogs. 🐶</p></noscript>
 </body>
 </html>
