@@ -14,6 +14,7 @@ $isPost = $method === 'POST';
 
 const USERNAME_RE = '/^[a-z0-9_]{3,20}$/';
 const OFFICIAL = 'dogpic';
+const GOOGLE_CLIENT_ID = ''; // from Google Cloud → Credentials → OAuth client ID (Web)
 const RESERVED = ['admin', 'administrator', 'dogpic', 'support', 'moderator', 'mod', 'staff', 'official', 'help', 'root', 'system'];
 
 const POST_SELECT = 'SELECT p.*, u.username FROM posts p JOIN users u ON u.id = p.user_id';
@@ -28,7 +29,7 @@ switch ("$method $route") {
 
     case 'GET session':
         $u = current_user();
-        json_out(['user' => $u ? user_out($u) : null]);
+        json_out(['user' => $u ? user_out($u) : null, 'googleClientId' => google_client_id()]);
 
     case 'POST auth/signup':
         $name = strtolower(ltrim(text_in(body(), 'username', 21, 'Username'), '@'));
@@ -77,6 +78,40 @@ switch ("$method $route") {
             send_code($email, 'verify');
         }
         json_out(['sent' => true]);
+
+    case 'POST auth/google':
+        // "Sign in with Google": the browser gets a signed token from Google; we ask Google to confirm it.
+        $clientId = google_client_id();
+        if ($clientId === '') {
+            fail(400, 'Google sign-in isn\'t set up yet.');
+        }
+        rate_limit('google-ip:' . client_ip(), 30, 900, 'Too many attempts. Please wait a few minutes and try again.');
+        $info = google_token_info((string) (body()['credential'] ?? ''));
+        $ok = $info
+            && ($info['aud'] ?? '') === $clientId
+            && in_array($info['iss'] ?? '', ['accounts.google.com', 'https://accounts.google.com'], true)
+            && (int) ($info['exp'] ?? 0) > time()
+            && in_array($info['email_verified'] ?? '', [true, 'true'], true)
+            && filter_var($info['email'] ?? '', FILTER_VALIDATE_EMAIL);
+        if (!$ok) {
+            fail(400, 'Google sign-in didn\'t work. Please try again.');
+        }
+        $email = strtolower((string) $info['email']);
+        $user = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
+        if ($user) {
+            // Google has confirmed this email belongs to them.
+            if (!$user['email_verified']) {
+                // An unfinished email sign-up: its password was never confirmed, so it can't be trusted.
+                q('UPDATE users SET email_verified = 1, password_hash = NULL WHERE id = ?', [$user['id']]);
+                $user['email_verified'] = 1;
+                $user['password_hash'] = null;
+            }
+        } else {
+            // New here: they pick a username next.
+            q('INSERT INTO users (email, email_verified, created_at) VALUES (?, 1, ?)', [$email, now()]);
+            $user = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
+        }
+        start_session($user);
 
     case 'POST auth/login':
         $login = strtolower(ltrim(text_in(body(), 'login', 190, 'Email or username'), '@'));
@@ -495,4 +530,35 @@ function starter_locked(array $dogs, bool $quiet): int
         $added++;
     }
     return $added;
+}
+
+// The Google sign-in Client ID (public, not a secret). Set it here or as 'google_client_id' in config.php.
+function google_client_id(): string
+{
+    return trim((string) cfg('google_client_id', GOOGLE_CLIENT_ID));
+}
+
+// Asks Google whether a sign-in token is genuine, and returns what it says about it (or null).
+function google_token_info(string $credential): ?array
+{
+    if ($credential === '' || strlen($credential) > 4096) {
+        return null;
+    }
+    $endpoint = getenv('DOGPIC_TEST_GOOGLE_TOKENINFO') ?: 'https://oauth2.googleapis.com/tokeninfo'; // test hook for local tests only
+    $url = $endpoint . '?id_token=' . rawurlencode($credential);
+    $body = false;
+    if (function_exists('curl_init')) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 10, CURLOPT_CONNECTTIMEOUT => 5]);
+        $body = curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        if ($code !== 200) {
+            return null;
+        }
+    } else {
+        $body = @file_get_contents($url, false, stream_context_create(['http' => ['timeout' => 10]]));
+    }
+    $data = is_string($body) ? json_decode($body, true) : null;
+    return is_array($data) && empty($data['error']) && empty($data['error_description']) ? $data : null;
 }
