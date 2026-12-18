@@ -1,12 +1,12 @@
 // js/app.js
 // DogPic single-page app. Routes live in the URL hash: #/, #/p/12, #/u/name, #/breed/Corgi …
-import { CONFIG } from "./config.js?v=10";
-import { createStore } from "./store.js?v=10";
-import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=10";
-import { $, esc, timeAgo, avatar, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=10";
-import { todayChallenge, challengeFor } from "./challenge.js?v=10";
-import { computeBadges } from "./badges.js?v=10";
-import { adSlot, initAds } from "./ads.js?v=10";
+import { CONFIG } from "./config.js?v=11";
+import { createStore } from "./store.js?v=11";
+import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=11";
+import { $, esc, timeAgo, avatar, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=11";
+import { todayChallenge, challengeFor } from "./challenge.js?v=11";
+import { computeBadges } from "./badges.js?v=11";
+import { adSlot, initAds } from "./ads.js?v=11";
 
 const PAGE_SIZE = 12;
 const view = $("#view");
@@ -90,7 +90,18 @@ async function route() {
   } catch (e) {
     console.error(e);
     view.innerHTML = errorBox(e.message || "Something went wrong.");
+  } finally {
+    trackView();
   }
+}
+
+// The app changes screens without loading a new page, so tell Google Analytics about each one.
+// (The first screen is counted by the Google tag itself when the page loads.)
+let firstView = true;
+function trackView() {
+  if (firstView) { firstView = false; return; }
+  const path = "/" + location.hash.replace(/^#\/?/, "");
+  window.dataLayer?.push({ event: "page_view_spa", page_path: path, page_location: location.origin + path, page_title: document.title });
 }
 
 function setActiveNav(page) {
