@@ -76,6 +76,38 @@ function install_if_needed(PDO $pdo): void
                     ADD COLUMN avatar_path VARCHAR(120) NULL AFTER location,
                     ADD COLUMN last_seen_at DATETIME NULL AFTER avatar_path');
     }
+    // Notifications (🔔) and their email settings.
+    try {
+        $pdo->query('SELECT notify_email FROM users LIMIT 0');
+    } catch (PDOException $e) {
+        $pdo->exec('ALTER TABLE users ADD COLUMN notify_email TINYINT(1) NOT NULL DEFAULT 1 AFTER last_seen_at,
+                    ADD COLUMN last_emailed_at DATETIME NULL AFTER notify_email');
+    }
+    try {
+        $pdo->query('SELECT 1 FROM notifications LIMIT 0');
+    } catch (PDOException $e) {
+        $pdo->exec('CREATE TABLE IF NOT EXISTS notifications (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  actor_id INT UNSIGNED NOT NULL,
+  type VARCHAR(12) NOT NULL,
+  post_id INT UNSIGNED NULL,
+  comment_id INT UNSIGNED NULL,
+  read_at DATETIME NULL,
+  emailed TINYINT(1) NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL,
+  INDEX notif_user (user_id, id),
+  INDEX notif_mail (emailed, created_at),
+  FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  FOREIGN KEY (actor_id) REFERENCES users (id) ON DELETE CASCADE,
+  FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE,
+  FOREIGN KEY (comment_id) REFERENCES comments (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+        $pdo->exec('CREATE TABLE IF NOT EXISTS app_state (
+  k VARCHAR(40) NOT NULL PRIMARY KEY,
+  v DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+    }
     // Sites set up before starter photos were tracked get the table.
     try {
         $pdo->query('SELECT 1 FROM starter_posts LIMIT 0');
@@ -442,7 +474,7 @@ function save_upload(array $file, bool $square = false, int $max = 1600): string
 
 // ---------- Email ----------
 
-function send_mail(string $to, string $subject, string $text, string $html): void
+function send_mail(string $to, string $subject, string $text, string $html, array $extraHeaders = []): void
 {
     $from = (string) cfg('mail_from', cfg('smtp_user', 'hello@dogpic.net'));
     $fromName = (string) cfg('mail_from_name', 'DogPic');
@@ -457,6 +489,11 @@ function send_mail(string $to, string $subject, string $text, string $html): voi
         'MIME-Version: 1.0',
         "Content-Type: multipart/alternative; boundary=\"$boundary\"",
     ];
+    foreach ($extraHeaders as $x) {
+        if (!preg_match('/[\r\n]/', $x)) {
+            $headers[] = $x;
+        }
+    }
     $body = "--$boundary\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"
         . chunk_split(base64_encode($text))
         . "--$boundary\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"

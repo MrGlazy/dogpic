@@ -1,7 +1,7 @@
 // js/store-api.js
 // LIVE backend: talks to the PHP API in /api on your Hostinger server.
-import { computeStats } from "./badges.js?v=13";
-import { cleanUsername, checkPostInput } from "./store.js?v=13";
+import { computeStats } from "./badges.js?v=14";
+import { cleanUsername, checkPostInput } from "./store.js?v=14";
 
 const TOKEN_KEY = "dp_token";
 
@@ -48,9 +48,10 @@ export function createApiStore(cfg) {
     googleClientId: "",
 
     async init() {
-      const { user, googleClientId } = await call("session");
+      const { user, googleClientId, unread } = await call("session");
       session = user;
       this.googleClientId = googleClientId || "";
+      this.unread = unread || 0;
       if (!user && token()) localStorage.removeItem(TOKEN_KEY);
     },
 
@@ -177,6 +178,14 @@ export function createApiStore(cfg) {
     async logOutOthers() { return (await call("me/logout-others", { json: {} })).loggedOut; },
     async likedPosts() { return (await call("me/liked")).posts; },
     async exportData() { return (await call("me/export")).export; },
+
+    async setNotifyEmail(on) { await call("me/notify", { json: { email: !!on } }); },
+
+    // ---------- Notifications ----------
+    unread: 0,
+    async unreadCount() { return (this.unread = (await call("notifications/unread")).unread); },
+    async listNotifications(offset = 0) { return (await call("notifications", { params: { offset } })).notifications; },
+    async markNotificationsRead() { await call("notifications/read", { json: {} }); this.unread = 0; },
 
     // ---------- Admin ----------
     async adminStats() { return (await call("admin/stats")).stats; },

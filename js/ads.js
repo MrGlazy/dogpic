@@ -1,8 +1,8 @@
 // js/ads.js
 // Google AdSense slots. Until AdSense is set up in config.js, each slot shows a
 // "house promo" for DogPic itself, which pushes the daily habits instead.
-import { CONFIG } from "./config.js?v=13";
-import { esc } from "./utils.js?v=13";
+import { CONFIG } from "./config.js?v=14";
+import { esc } from "./utils.js?v=14";
 
 let loaded = false;
 export function initAds() {

@@ -2,6 +2,7 @@
 // DogPic API. Every request is  api/index.php?r=<route>
 declare(strict_types=1);
 require __DIR__ . '/lib.php';
+require __DIR__ . '/notify.php';
 
 set_exception_handler(function (Throwable $e) {
     error_log('DogPic API: ' . $e);
@@ -11,6 +12,11 @@ set_exception_handler(function (Throwable $e) {
 $route = (string) ($_GET['r'] ?? '');
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $isPost = $method === 'POST';
+
+// After each answer is sent, email waiting notifications (at most once a minute; see notify.php).
+if (is_file(__DIR__ . '/config.php') && $route !== 'ping') {
+    register_shutdown_function('run_notification_emails');
+}
 
 const USERNAME_RE = '/^[a-z0-9_]{3,20}$/';
 const OFFICIAL = 'dogpic';
@@ -29,7 +35,8 @@ switch ("$method $route") {
 
     case 'GET session':
         $u = current_user();
-        json_out(['user' => $u ? user_out($u) : null, 'googleClientId' => google_client_id()]);
+        json_out(['user' => $u ? user_out($u) : null, 'googleClientId' => google_client_id(),
+                  'unread' => $u && $u['username'] ? unread_count((int) $u['id']) : 0]);
 
     case 'POST auth/signup':
         $name = strtolower(ltrim(text_in(body(), 'username', 21, 'Username'), '@'));
@@ -209,6 +216,7 @@ switch ("$method $route") {
             'location' => $row['location'] ?? '',
             'avatar' => avatar_url($row['avatar_path']),
             'hasPassword' => (bool) $row['password_hash'],
+            'notifyEmail' => (bool) $row['notify_email'],
             'createdAt' => iso($row['created_at']),
             'isOfficial' => $row['username'] === OFFICIAL,
             'counts' => [
@@ -230,6 +238,49 @@ switch ("$method $route") {
         q('UPDATE users SET display_name = ?, bio = ?, location = ? WHERE id = ?',
             [$name === '' ? null : $name, $bio === '' ? null : $bio, $loc === '' ? null : $loc, $u['id']]);
         json_out(['ok' => true]);
+
+    case 'POST me/notify':
+        $u = require_user();
+        q('UPDATE users SET notify_email = ? WHERE id = ?', [empty(body()['email']) ? 0 : 1, $u['id']]);
+        json_out(['ok' => true]);
+
+    // ---------- Notifications (🔔) ----------
+
+    case 'GET notifications':
+        $u = require_user();
+        json_out(['notifications' => notifications_for((int) $u['id'], (int) ($_GET['offset'] ?? 0))]);
+
+    case 'GET notifications/unread':
+        $u = current_user();
+        json_out(['unread' => $u && $u['username'] ? unread_count((int) $u['id']) : 0]);
+
+    case 'POST notifications/read':
+        $u = require_user();
+        q('UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL', [now(), $u['id']]);
+        json_out(['ok' => true]);
+
+    // One-click unsubscribe link from notification emails (works without logging in).
+    case 'GET unsubscribe':
+    case 'POST unsubscribe':
+        $uid = (int) ($_GET['u'] ?? 0);
+        $ok = $uid > 0 && hash_equals(unsubscribe_token($uid), (string) ($_GET['t'] ?? ''));
+        if ($ok) {
+            q('UPDATE users SET notify_email = 0 WHERE id = ?', [$uid]);
+        }
+        if ($isPost) {
+            json_out(['ok' => $ok], $ok ? 200 : 400);
+        }
+        http_response_code($ok ? 200 : 400);
+        header('Content-Type: text/html; charset=utf-8');
+        header('X-Robots-Tag: noindex');
+        $site = htmlspecialchars(rtrim((string) cfg('site_url', 'https://dogpic.net'), '/'));
+        echo '<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DogPic emails</title>'
+            . '<div style="font-family:Arial,sans-serif;max-width:460px;margin:60px auto;padding:24px;text-align:center;color:#2b2118">'
+            . '<p style="font-size:48px;margin:0">🐶</p>'
+            . ($ok ? '<h1>You\'re unsubscribed</h1><p>We won\'t email you about likes and comments any more. You can turn them back on in Settings.</p>'
+                   : '<h1>That link didn\'t work</h1><p>You can turn notification emails off in Settings.</p>')
+            . '<p><a href="' . $site . '/#/settings" style="color:#e85d27">Open Settings</a> · <a href="' . $site . '/" style="color:#e85d27">Back to DogPic</a></p></div>';
+        exit;
 
     case 'POST me/avatar':
         $u = require_user();
@@ -421,15 +472,19 @@ switch ("$method $route") {
         $pdo = db();
         $pdo->beginTransaction();
         if (!empty(body()['like'])) {
-            if (!q('SELECT 1 FROM posts WHERE id = ?', [$id])->fetch()) {
+            $owner = q('SELECT user_id FROM posts WHERE id = ?', [$id])->fetchColumn();
+            if (!$owner) {
                 $pdo->rollBack();
                 fail(404, 'That post no longer exists.');
             }
             if (q('INSERT IGNORE INTO likes (post_id, user_id, created_at) VALUES (?, ?, ?)', [$id, $u['id'], now()])->rowCount()) {
                 q('UPDATE posts SET like_count = like_count + 1 WHERE id = ?', [$id]);
+                notify((int) $owner, (int) $u['id'], 'like', $id);
             }
         } elseif (q('DELETE FROM likes WHERE post_id = ? AND user_id = ?', [$id, $u['id']])->rowCount()) {
             q('UPDATE posts SET like_count = GREATEST(CAST(like_count AS SIGNED) - 1, 0) WHERE id = ?', [$id]);
+            // An unseen "loved your photo" goes away again if they change their mind.
+            q("DELETE FROM notifications WHERE type = 'like' AND actor_id = ? AND post_id = ? AND read_at IS NULL", [$u['id'], $id]);
         }
         $pdo->commit();
         $n = q('SELECT like_count FROM posts WHERE id = ?', [$id])->fetchColumn();
@@ -453,12 +508,15 @@ switch ("$method $route") {
         $id = int_in(body()['postId'] ?? '');
         $text = text_in(body(), 'body', 500, 'Comment');
         rate_limit('comment:' . $u['id'], 60, 3600, "You're commenting very fast. Take a short break and try again.");
-        if (!q('SELECT 1 FROM posts WHERE id = ? AND is_hidden = 0', [$id])->fetch()) {
+        $owner = q('SELECT user_id FROM posts WHERE id = ? AND is_hidden = 0', [$id])->fetchColumn();
+        if (!$owner) {
             fail(404, 'That post no longer exists.');
         }
         q('INSERT INTO comments (post_id, user_id, body, created_at) VALUES (?, ?, ?, ?)', [$id, $u['id'], $text, now()]);
         $cid = db()->lastInsertId();
         q('UPDATE posts SET comment_count = comment_count + 1 WHERE id = ?', [$id]);
+        notify((int) $owner, (int) $u['id'], 'comment', $id, (int) $cid);
+        notify_mentions($text, (int) $u['id'], $id, (int) $cid, [(int) $owner, (int) $u['id']]);
         json_out(['comment' => [
             'id' => (string) $cid, 'postId' => (string) $id, 'userId' => (string) $u['id'],
             'username' => $u['username'], 'avatar' => avatar_url($u['avatar_path'] ?? null),
