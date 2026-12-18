@@ -13,6 +13,7 @@ $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $isPost = $method === 'POST';
 
 const USERNAME_RE = '/^[a-z0-9_]{3,20}$/';
+const OFFICIAL = 'dogpic';
 const RESERVED = ['admin', 'administrator', 'dogpic', 'support', 'moderator', 'mod', 'staff', 'official', 'help', 'root', 'system'];
 
 const POST_SELECT = 'SELECT p.*, u.username FROM posts p JOIN users u ON u.id = p.user_id';
@@ -371,6 +372,48 @@ switch ("$method $route") {
             ];
         }
         json_out(['posts' => $out]);
+
+    case 'POST admin/starter':
+        // One-time: posts the photos listed in starter/dogs.json from the official @dogpic account.
+        require_admin();
+        $dogs = json_decode((string) @file_get_contents(dirname(__DIR__) . '/starter/dogs.json'), true);
+        if (!is_array($dogs) || !$dogs) {
+            fail(500, 'The starter photos list (starter/dogs.json) is missing.');
+        }
+        $official = q('SELECT * FROM users WHERE username = ?', [OFFICIAL])->fetch();
+        if (!$official) {
+            // The account has no password. If you own its email, "Forgot password?" lets you log in as @dogpic.
+            $host = parse_url((string) cfg('site_url', 'https://dogpic.net'), PHP_URL_HOST) ?: 'dogpic.net';
+            $email = strtolower((string) cfg('mail_from', "hello@$host"));
+            if (q('SELECT 1 FROM users WHERE email = ?', [$email])->fetch()) {
+                $email = "team@$host";
+            }
+            q('INSERT INTO users (email, username, email_verified, created_at) VALUES (?, ?, 1, ?)', [$email, OFFICIAL, now()]);
+            $official = q('SELECT * FROM users WHERE username = ?', [OFFICIAL])->fetch();
+        }
+        if ((int) q('SELECT COUNT(*) FROM posts WHERE user_id = ?', [$official['id']])->fetchColumn() > 0) {
+            fail(409, 'The starter photos are already on the site.');
+        }
+        $added = 0;
+        foreach (array_reverse($dogs) as $i => $d) {
+            $src = dirname(__DIR__) . '/starter/' . basename((string) $d['file']);
+            if (!is_file($src)) {
+                continue;
+            }
+            $rel = gmdate('Y/m') . '/' . bin2hex(random_bytes(16)) . '.jpg';
+            $abs = dirname(__DIR__) . '/uploads/' . $rel;
+            if (!is_dir(dirname($abs)) && !mkdir(dirname($abs), 0755, true) && !is_dir(dirname($abs))) {
+                fail(500, "We couldn't save the photos. Check that the uploads folder is writable.");
+            }
+            if (!copy($src, $abs)) {
+                fail(500, "We couldn't save the photos.");
+            }
+            $caption = trim(($d['caption'] ?? '') . (!empty($d['credit']) ? ' 📷 ' . $d['credit'] : ''));
+            q('INSERT INTO posts (user_id, image_path, dog_name, breed, caption, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+                [$official['id'], $rel, $d['dogName'], $d['breed'], mb_substr($caption, 0, 300), gmdate('Y-m-d H:i:s', time() - (count($dogs) - $i) * 60)]);
+            $added++;
+        }
+        json_out(['added' => $added]);
 
     case 'POST admin/post':
         require_admin();

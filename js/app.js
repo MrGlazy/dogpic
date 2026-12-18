@@ -1,12 +1,12 @@
 // js/app.js
 // DogPic single-page app. Routes live in the URL hash: #/, #/p/12, #/u/name, #/breed/Corgi …
-import { CONFIG } from "./config.js?v=7";
-import { createStore } from "./store.js?v=7";
-import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=7";
-import { $, esc, timeAgo, avatar, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=7";
-import { todayChallenge, challengeFor } from "./challenge.js?v=7";
-import { computeBadges } from "./badges.js?v=7";
-import { adSlot, initAds } from "./ads.js?v=7";
+import { CONFIG } from "./config.js?v=8";
+import { createStore } from "./store.js?v=8";
+import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=8";
+import { $, esc, timeAgo, avatar, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=8";
+import { todayChallenge, challengeFor } from "./challenge.js?v=8";
+import { computeBadges } from "./badges.js?v=8";
+import { adSlot, initAds } from "./ads.js?v=8";
 
 const PAGE_SIZE = 12;
 const view = $("#view");
@@ -178,6 +178,9 @@ async function dogOfTheDay() {
   return any;
 }
 
+// The site's own account gets a small "Official" label.
+const officialTag = name => name === "dogpic" ? ` <span class="official" title="DogPic's official account">✓ Official</span>` : "";
+
 // ---------- Post card ----------
 function postCard(p, liked, { big = false } = {}) {
   const a = document.createElement("article");
@@ -186,7 +189,7 @@ function postCard(p, liked, { big = false } = {}) {
   const ch = p.challengeDate ? challengeFor(p.challengeDate) : null;
   a.innerHTML = `
     <header class="post-head">
-      <a class="user" href="#/u/${enc(p.username)}">${avatar(p.username)}<span>${esc(p.username)}</span></a>
+      <a class="user" href="#/u/${enc(p.username)}">${avatar(p.username)}<span>${esc(p.username)}</span>${officialTag(p.username)}</a>
       <time datetime="${esc(p.createdAt)}">${timeAgo(p.createdAt)}</time>
       <button class="icon-btn more-btn" aria-label="More options for this post">⋯</button>
     </header>
@@ -467,7 +470,7 @@ async function renderProfile(username) {
     <section class="card profile-head">
       ${avatar(user.username, 76)}
       <div class="ph-main">
-        <h1>@${esc(user.username)}</h1>
+        <h1>@${esc(user.username)}${officialTag(user.username)}</h1>
         <p class="muted">Joined ${new Date(user.createdAt).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</p>
         <p class="badge-row" aria-label="Badges earned">${earned.map(b => `<span title="${esc(b.name)}">${b.emoji}</span>`).join("")}</p>
       </div>
@@ -846,9 +849,29 @@ async function renderAdmin() {
   view.innerHTML = `<h1>🛡️ Reported posts</h1>${loading}`;
   const posts = await store.adminReports();
   if (t !== renderId) return;
-  view.innerHTML = `<h1>🛡️ Reported posts</h1>
+  view.innerHTML = `<section class="card admin-starter">
+      <h2>🐶 Starter photos</h2>
+      <p class="muted">Posts the photos in the site's <code>starter</code> folder (starting with Aston!) from the official <strong>@dogpic</strong> account,
+        so your first visitors see some pups. You only need to do this once.</p>
+      <button id="starterBtn" class="btn primary">Post starter photos</button>
+    </section>
+    <h1>🛡️ Reported posts</h1>
     <p class="muted">Posts are hidden automatically once enough people report them. Approve to show a post again.</p>
     <div id="adminList" class="admin-list">${posts.length ? "" : `<section class="card center"><p>Nothing to review. 🎉</p></section>`}</div>`;
+  $("#starterBtn").onclick = async e => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
+    btn.textContent = "Posting…";
+    try {
+      const n = await store.adminStarter();
+      toast(n === 1 ? "Starter photo posted 🎉" : `Posted ${n} starter photos 🎉`);
+      go("u/dogpic");
+    } catch (err) {
+      toast(err.message);
+      btn.disabled = false;
+      btn.textContent = "Post starter photos";
+    }
+  };
   const list = $("#adminList");
   for (const p of posts) {
     const row = document.createElement("section");
