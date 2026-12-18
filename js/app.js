@@ -1,12 +1,12 @@
 // js/app.js
 // DogPic single-page app. Routes live in the URL hash: #/, #/p/12, #/u/name, #/breed/Corgi …
-import { CONFIG } from "./config.js?v=14";
-import { createStore } from "./store.js?v=14";
-import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=14";
-import { $, esc, timeAgo, avatar, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=14";
-import { todayChallenge, challengeFor } from "./challenge.js?v=14";
-import { computeBadges } from "./badges.js?v=14";
-import { adSlot, initAds } from "./ads.js?v=14";
+import { CONFIG } from "./config.js?v=15";
+import { createStore } from "./store.js?v=15";
+import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=15";
+import { $, esc, timeAgo, avatar, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=15";
+import { todayChallenge, challengeFor } from "./challenge.js?v=15";
+import { computeBadges } from "./badges.js?v=15";
+import { adSlot, initAds } from "./ads.js?v=15";
 
 const PAGE_SIZE = 12;
 const view = $("#view");
@@ -286,13 +286,19 @@ function setLike(btn, on, n) {
   if (on) { btn.classList.remove("pop"); void btn.offsetWidth; btn.classList.add("pop"); }
 }
 
-async function share(p) {
-  const url = postUrl(p.id);
-  const text = `Meet ${p.dogName} the ${p.breed} on DogPic 🐶`;
-  if (navigator.share) {
-    try { await navigator.share({ title: text, text, url }); } catch { /* user cancelled */ }
-  } else {
-    await copyText(url);
+// Share opens the "share picture" maker (story/post image) with a copy-link button.
+async function share(p, heading) {
+  try {
+    const { openShareDialog } = await import("./sharecard.js?v=15");
+    await openShareDialog(p, { url: postUrl(p.id), heading });
+  } catch {
+    const url = postUrl(p.id);
+    const text = `Meet ${p.dogName} the ${p.breed} on DogPic 🐶`;
+    if (navigator.share) {
+      try { await navigator.share({ title: text, text, url }); } catch { /* user cancelled */ }
+    } else {
+      await copyText(url);
+    }
   }
 }
 
@@ -659,6 +665,7 @@ function renderUpload() {
       fresh.forEach((b, i) => setTimeout(() => toast(`New badge unlocked: ${b.emoji} ${b.name}!`), 600 + i * 900));
       go("p/" + enc(p.id));
       renderSidebar();
+      setTimeout(() => share(p, `Posted! Now show off ${p.dogName}`), 900);
     } catch (err) {
       toast(err.message);
       btn.disabled = false;
@@ -954,12 +961,12 @@ function pageContext() {
 }
 
 async function renderSettings() {
-  const { renderSettingsPage } = await import("./settings.js?v=14");
+  const { renderSettingsPage } = await import("./settings.js?v=15");
   return renderSettingsPage(pageContext());
 }
 
 async function renderNotifications() {
-  const { renderNotificationsPage } = await import("./notifications.js?v=14");
+  const { renderNotificationsPage } = await import("./notifications.js?v=15");
   return renderNotificationsPage({ ...pageContext(), showUnread });
 }
 
@@ -968,7 +975,7 @@ async function renderAdmin() {
   if (!document.querySelector('meta[name="robots"][content^="noindex"]')) {
     document.head.insertAdjacentHTML("beforeend", '<meta name="robots" content="noindex, nofollow">');
   }
-  const { renderAdminPage } = await import("./admin.js?v=14");
+  const { renderAdminPage } = await import("./admin.js?v=15");
   return renderAdminPage(pageContext());
 }
 
