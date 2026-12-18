@@ -1,7 +1,7 @@
 // js/settings.js
 // "Settings" page (#/settings): profile photo, name, bio, username, password, your photos and likes,
 // devices, data download and account deletion. Loaded by app.js only when the page is opened.
-import { $, esc, avatar, toast, resizeImage } from "./utils.js?v=13";
+import { $, esc, avatar, toast, resizeImage } from "./utils.js?v=14";
 
 export async function renderSettingsPage(ctx) {
   const { view, store, loading } = ctx;
@@ -63,6 +63,13 @@ export async function renderSettingsPage(ctx) {
         ${ctx.passwordField("password", "New password", "new-password")}
         <button class="btn primary">${me.hasPassword ? "Change password" : "Add password"}</button>
       </form>
+    </section>
+
+    <section class="card settings-card">
+      <h2>🔔 Notifications</h2>
+      <label class="switch-row"><input id="notifyEmail" type="checkbox" ${me.notifyEmail ? "checked" : ""}>
+        <span>Email me when people love, comment on or mention my photos
+          <span class="muted small">At most one email every few hours, and never while you're on DogPic.</span></span></label>
     </section>
 
     <section class="card settings-card">
@@ -150,6 +157,15 @@ export async function renderSettingsPage(ctx) {
     toast(me.hasPassword ? "Password changed. Other devices were logged out. 🔒" : "Password added 🔒");
     renderSettingsPage(ctx);
   });
+
+  // ---- notification emails
+  $("#notifyEmail").onchange = async e => {
+    const on = e.target.checked;
+    try {
+      await store.setNotifyEmail(on);
+      toast(on ? "Notification emails on 📬" : "Notification emails off");
+    } catch (err) { e.target.checked = !on; toast(err.message); }
+  };
 
   // ---- my photos / liked
   const grid = $("#stuffGrid");

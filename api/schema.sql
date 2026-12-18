@@ -13,6 +13,8 @@ CREATE TABLE IF NOT EXISTS users (
   location VARCHAR(60) NULL,
   avatar_path VARCHAR(120) NULL,
   last_seen_at DATETIME NULL,
+  notify_email TINYINT(1) NOT NULL DEFAULT 1,
+  last_emailed_at DATETIME NULL,
   created_at DATETIME NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -97,4 +99,29 @@ CREATE TABLE IF NOT EXISTS starter_posts (
   file VARCHAR(120) NOT NULL PRIMARY KEY,
   post_id INT UNSIGNED NULL,
   created_at DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 🔔 Likes, comments and mentions for each person (emailed in batches to people who are away).
+CREATE TABLE IF NOT EXISTS notifications (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  actor_id INT UNSIGNED NOT NULL,
+  type VARCHAR(12) NOT NULL,
+  post_id INT UNSIGNED NULL,
+  comment_id INT UNSIGNED NULL,
+  read_at DATETIME NULL,
+  emailed TINYINT(1) NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL,
+  INDEX notif_user (user_id, id),
+  INDEX notif_mail (emailed, created_at),
+  FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+  FOREIGN KEY (actor_id) REFERENCES users (id) ON DELETE CASCADE,
+  FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE,
+  FOREIGN KEY (comment_id) REFERENCES comments (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Small bits of site state, e.g. when the notification email job last ran.
+CREATE TABLE IF NOT EXISTS app_state (
+  k VARCHAR(40) NOT NULL PRIMARY KEY,
+  v DATETIME NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

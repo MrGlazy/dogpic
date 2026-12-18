@@ -1,12 +1,12 @@
 // js/app.js
 // DogPic single-page app. Routes live in the URL hash: #/, #/p/12, #/u/name, #/breed/Corgi …
-import { CONFIG } from "./config.js?v=13";
-import { createStore } from "./store.js?v=13";
-import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=13";
-import { $, esc, timeAgo, avatar, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=13";
-import { todayChallenge, challengeFor } from "./challenge.js?v=13";
-import { computeBadges } from "./badges.js?v=13";
-import { adSlot, initAds } from "./ads.js?v=13";
+import { CONFIG } from "./config.js?v=14";
+import { createStore } from "./store.js?v=14";
+import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=14";
+import { $, esc, timeAgo, avatar, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=14";
+import { todayChallenge, challengeFor } from "./challenge.js?v=14";
+import { computeBadges } from "./badges.js?v=14";
+import { adSlot, initAds } from "./ads.js?v=14";
 
 const PAGE_SIZE = 12;
 const view = $("#view");
@@ -47,6 +47,7 @@ async function boot() {
     store = await createStore();
     await store.init();
     me = await store.getSession();
+    lastUnreadCheck = Date.now(); // the session already told us the unread count
   } catch (e) {
     console.error(e);
     view.innerHTML = errorBox(e.message && !/fetch|network/i.test(e.message)
@@ -64,6 +65,8 @@ async function boot() {
     go(q ? "search/" + enc(q) : "");
   });
   renderSidebar();
+  setInterval(refreshUnread, 60000);
+  document.addEventListener("visibilitychange", () => refreshUnread());
   window.addEventListener("hashchange", route);
   route();
 }
@@ -97,6 +100,7 @@ async function route() {
       case "forgot": return renderForgot();
       case "admin": location.href = ADMIN_PATH; return;
       case "settings": return await renderSettings();
+      case "notifications": return await renderNotifications();
       default: return await renderFeed({});
     }
   } catch (e) {
@@ -104,6 +108,7 @@ async function route() {
     view.innerHTML = errorBox(e.message || "Something went wrong.");
   } finally {
     trackView();
+    if (page !== "notifications") refreshUnread();
   }
 }
 
@@ -117,7 +122,7 @@ function trackView() {
 }
 
 function setActiveNav(page) {
-  const key = { "": "feed", breed: "feed", search: "feed", new: "new", challenge: "challenge", top: "top", login: "me", signup: "me", forgot: "me", u: "me", settings: "me" }[page];
+  const key = { "": "feed", breed: "feed", search: "feed", new: "new", challenge: "challenge", top: "top", login: "me", signup: "me", forgot: "me", u: "me", settings: "me", notifications: "me" }[page];
   document.querySelectorAll("[data-nav]").forEach(a => {
     if (a.dataset.nav === key) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
@@ -127,12 +132,31 @@ function setActiveNav(page) {
 function renderUserSlot() {
   const slot = $("#userSlot");
   if (me?.username) {
-    slot.innerHTML = `<a class="me-link" href="#/u/${enc(me.username)}" title="Your profile">${avatar(me.username, 34, me.avatar)}</a>`;
+    slot.innerHTML = (store.listNotifications ? `<a class="bell" href="#/notifications" aria-label="Notifications" title="Notifications">🔔<span id="bellCount" class="bell-count" hidden></span></a>` : "")
+      + `<a class="me-link" href="#/u/${enc(me.username)}" title="Your profile">${avatar(me.username, 34, me.avatar)}</a>`;
+    showUnread(store.unread || 0);
     $("#navMe").href = `#/u/${enc(me.username)}`;
   } else {
     slot.innerHTML = `<a class="btn ghost" href="#/login">Log in</a><a class="btn primary signup-btn" href="#/signup">Sign up</a>`;
     $("#navMe").href = "#/login";
   }
+}
+
+// ---------- 🔔 Notifications badge ----------
+function showUnread(n) {
+  const b = $("#bellCount");
+  if (!b) return;
+  b.hidden = !n;
+  b.textContent = n > 99 ? "99+" : String(n);
+  b.closest(".bell").setAttribute("aria-label", n ? `Notifications (${n} new)` : "Notifications");
+}
+
+let lastUnreadCheck = 0;
+async function refreshUnread(force = false) {
+  if (!me?.username || !store?.unreadCount || document.visibilityState !== "visible") return;
+  if (!force && Date.now() - lastUnreadCheck < 45000) return;
+  lastUnreadCheck = Date.now();
+  try { showUnread(await store.unreadCount()); } catch { /* offline: try again later */ }
 }
 
 function needLogin() {
@@ -459,11 +483,15 @@ async function renderPost(id) {
   else $(".more-breed").remove();
 }
 
+// "@sam" in a comment links to Sam's profile (and Sam gets a 🔔).
+const linkMentions = html => html.replace(/(^|[^a-z0-9_&])@([a-z0-9_]{3,20})\b/gi,
+  (m, pre, name) => `${pre}<a class="mention" href="#/u/${enc(name.toLowerCase())}">@${name}</a>`);
+
 function commentItem(c, p) {
   const li = document.createElement("li");
   li.innerHTML = `${avatar(c.username, 30, c.avatar)}
     <div class="c-body"><a href="#/u/${enc(c.username)}"><strong>${esc(c.username)}</strong></a>
-      <span class="muted small">${timeAgo(c.createdAt)}</span><p>${esc(c.body)}</p></div>`;
+      <span class="muted small">${timeAgo(c.createdAt)}</span><p>${linkMentions(esc(c.body))}</p></div>`;
   if (me && (me.id === c.userId || me.id === p.userId)) {
     const del = document.createElement("button");
     del.className = "icon-btn";
@@ -695,6 +723,7 @@ async function afterLogin() {
   me = await store.getSession();
   renderUserSlot();
   toast(`Welcome, @${me.username}! 🐾`);
+  refreshUnread(true);
   const next = sessionStorage.getItem("dp_after") || "#/";
   sessionStorage.removeItem("dp_after");
   location.hash = /^#\/(login|signup|forgot)/.test(next) ? "#/" : next;
@@ -925,8 +954,13 @@ function pageContext() {
 }
 
 async function renderSettings() {
-  const { renderSettingsPage } = await import("./settings.js?v=13");
+  const { renderSettingsPage } = await import("./settings.js?v=14");
   return renderSettingsPage(pageContext());
+}
+
+async function renderNotifications() {
+  const { renderNotificationsPage } = await import("./notifications.js?v=14");
+  return renderNotificationsPage({ ...pageContext(), showUnread });
 }
 
 async function renderAdmin() {
@@ -934,7 +968,7 @@ async function renderAdmin() {
   if (!document.querySelector('meta[name="robots"][content^="noindex"]')) {
     document.head.insertAdjacentHTML("beforeend", '<meta name="robots" content="noindex, nofollow">');
   }
-  const { renderAdminPage } = await import("./admin.js?v=13");
+  const { renderAdminPage } = await import("./admin.js?v=14");
   return renderAdminPage(pageContext());
 }
 
