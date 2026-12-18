@@ -1,0 +1,36 @@
+<?php
+// /sitemap.xml: every page Google should know about, built fresh from the database,
+// with each dog photo listed so it can show up in Google Images.
+declare(strict_types=1);
+require __DIR__ . '/seo.php';
+
+header('Content-Type: application/xml; charset=utf-8');
+header('Cache-Control: public, max-age=3600');
+$x = fn ($s) => htmlspecialchars((string) $s, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+$site = site();
+
+try {
+    $posts = q('SELECT p.id, p.dog_name, p.breed, p.image_path, p.caption, p.created_at FROM posts p
+                WHERE p.is_hidden = 0 ORDER BY p.id DESC LIMIT 45000')->fetchAll();
+    $breeds = q('SELECT breed, MAX(created_at) last FROM posts WHERE is_hidden = 0 GROUP BY breed')->fetchAll();
+} catch (Throwable $e) {
+    $posts = $breeds = [];
+}
+$newest = $posts ? gmdate('Y-m-d', strtotime($posts[0]['created_at'] . ' UTC')) : gmdate('Y-m-d');
+
+echo '<?xml version="1.0" encoding="UTF-8"?>', "\n";
+echo '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">', "\n";
+$url = function (string $path, string $lastmod, string $extra = '') use ($x, $site) {
+    echo "  <url><loc>{$x($site . $path)}</loc><lastmod>$lastmod</lastmod>$extra</url>\n";
+};
+$url('/', $newest);
+$url('/breeds', $newest);
+foreach ($breeds as $b) {
+    $url(breed_path($b['breed']), gmdate('Y-m-d', strtotime($b['last'] . ' UTC')));
+}
+foreach ($posts as $p) {
+    $img = "<image:image><image:loc>{$x($site . '/uploads/' . $p['image_path'])}</image:loc></image:image>";
+    $url(dog_path($p), gmdate('Y-m-d', strtotime($p['created_at'] . ' UTC')), $img);
+}
+$url('/about.html', '2026-12-18');
+echo "</urlset>\n";

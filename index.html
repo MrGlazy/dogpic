@@ -6,6 +6,7 @@
 <title>DogPic · Share your dog with the world</title>
 <meta name="description" content="DogPic is a free community for dog lovers. Share photos of your dog, like and comment on pups of every breed, earn badges and join the daily photo challenge.">
 <link rel="canonical" href="https://dogpic.net/">
+<meta name="robots" content="index, follow, max-image-preview:large">
 <meta name="theme-color" content="#ff7a45">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -20,15 +21,18 @@
 <meta name="twitter:card" content="summary_large_image">
 
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebSite","name":"DogPic","url":"https://dogpic.net/",
- "description":"A free community for sharing dog photos."}
+{"@context":"https://schema.org","@graph":[
+ {"@type":"WebSite","@id":"https://dogpic.net/#website","name":"DogPic","url":"https://dogpic.net/",
+  "description":"A free community for sharing dog photos.","publisher":{"@id":"https://dogpic.net/#org"}},
+ {"@type":"Organization","@id":"https://dogpic.net/#org","name":"DogPic","url":"https://dogpic.net/",
+  "logo":"https://dogpic.net/icons/icon-512.png"}]}
 </script>
 
 <!-- Google AdSense: this exact tag in <head> is how Google checks the site. -->
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9238066736593356"
      crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=9">
-<script type="module" src="js/app.js?v=9"></script>
+<link rel="stylesheet" href="css/styles.css?v=10">
+<script type="module" src="js/app.js?v=10"></script>
 </head>
 <body>
 
@@ -70,6 +74,11 @@
 
 <dialog id="dlg"></dialog>
 <div id="toasts" class="toasts" aria-live="polite"></div>
-<noscript><p class="card center">DogPic needs JavaScript turned on to show the dogs. 🐶</p></noscript>
+<noscript><section class="card center">
+  <h1>DogPic · Share your dog with the world</h1>
+  <p>A free community for dog lovers: share photos of your dog, like and comment on pups of every breed, earn badges and join the daily photo challenge.</p>
+  <p><a href="/breeds">Browse dog photos by breed</a> · <a href="/about.html">About DogPic</a></p>
+  <p class="muted">Turn on JavaScript to like, comment and post.</p>
+</section></noscript>
 </body>
 </html>

@@ -1,20 +1,20 @@
 // js/app.js
 // DogPic single-page app. Routes live in the URL hash: #/, #/p/12, #/u/name, #/breed/Corgi …
-import { CONFIG } from "./config.js?v=9";
-import { createStore } from "./store.js?v=9";
-import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=9";
-import { $, esc, timeAgo, avatar, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=9";
-import { todayChallenge, challengeFor } from "./challenge.js?v=9";
-import { computeBadges } from "./badges.js?v=9";
-import { adSlot, initAds } from "./ads.js?v=9";
+import { CONFIG } from "./config.js?v=10";
+import { createStore } from "./store.js?v=10";
+import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=10";
+import { $, esc, timeAgo, avatar, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=10";
+import { todayChallenge, challengeFor } from "./challenge.js?v=10";
+import { computeBadges } from "./badges.js?v=10";
+import { adSlot, initAds } from "./ads.js?v=10";
 
 const PAGE_SIZE = 12;
 const view = $("#view");
 const enc = encodeURIComponent;
 const go = path => { location.hash = "#/" + path; };
 const loading = `<div class="loading" role="status"><span class="spinner"></span>Fetching pups…</div>`;
-// Live posts share through share.php so Facebook, WhatsApp, etc. show the dog's photo in the preview.
-const postUrl = id => store?.mode === "live" ? `${CONFIG.siteUrl}/share.php?p=${enc(id)}` : `${CONFIG.siteUrl}/#/p/${enc(id)}`;
+// Live posts share their own page (/dog/12): Google can index it, and Facebook, WhatsApp, etc. show the photo in the preview.
+const postUrl = id => store?.mode === "live" ? `${CONFIG.siteUrl}/dog/${enc(id)}` : `${CONFIG.siteUrl}/#/p/${enc(id)}`;
 // Shown in place of any photo that fails to load.
 const BROKEN_IMG = "data:image/svg+xml," + encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#ffe8dc"/>` +
@@ -151,7 +151,7 @@ async function renderSidebar() {
     </section>
     <div id="sideAd"></div>
     <footer class="side-foot">
-      <a href="about.html">About</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a>
+      <a href="/breeds">Breeds</a> · <a href="about.html">About</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a>
       <p>© ${new Date().getFullYear()} DogPic.net</p>
     </footer>`;
   $("#sideAd").append(adSlot("sidebar"));
