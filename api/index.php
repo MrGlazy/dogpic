@@ -17,7 +17,7 @@ const OFFICIAL = 'dogpic';
 const GOOGLE_CLIENT_ID = '977324025669-m8o7mbe7798fu76l8mvsanbm2q501bch.apps.googleusercontent.com'; // from Google Cloud → Credentials → OAuth client ID (Web)
 const RESERVED = ['admin', 'administrator', 'dogpic', 'support', 'moderator', 'mod', 'staff', 'official', 'help', 'root', 'system'];
 
-const POST_SELECT = 'SELECT p.*, u.username FROM posts p JOIN users u ON u.id = p.user_id';
+const POST_SELECT = 'SELECT p.*, u.username, u.avatar_path FROM posts p JOIN users u ON u.id = p.user_id';
 
 switch ("$method $route") {
 
@@ -192,16 +192,131 @@ switch ("$method $route") {
 
     case 'POST account/delete':
         $u = require_user(false);
-        $paths = q('SELECT image_path FROM posts WHERE user_id = ?', [$u['id']])->fetchAll(PDO::FETCH_COLUMN);
-        // Fix like/comment counters on other people's posts before the cascade removes this user's rows.
-        q('UPDATE posts p JOIN likes l ON l.post_id = p.id SET p.like_count = GREATEST(CAST(p.like_count AS SIGNED) - 1, 0) WHERE l.user_id = ?', [$u['id']]);
-        q('UPDATE posts p JOIN (SELECT post_id, COUNT(*) n FROM comments WHERE user_id = ? GROUP BY post_id) c ON c.post_id = p.id
-           SET p.comment_count = GREATEST(CAST(p.comment_count AS SIGNED) - c.n, 0)', [$u['id']]);
-        q('DELETE FROM users WHERE id = ?', [$u['id']]);
-        foreach ($paths as $p) {
-            delete_image($p);
+        delete_user((int) $u['id']);
+        json_out(['ok' => true]);
+
+    // ---------- Settings (your own account) ----------
+
+    case 'GET me':
+        $u = require_user();
+        $row = q('SELECT * FROM users WHERE id = ?', [$u['id']])->fetch();
+        json_out(['me' => [
+            'id' => (string) $row['id'],
+            'username' => $row['username'],
+            'email' => $row['email'],
+            'displayName' => $row['display_name'] ?? '',
+            'bio' => $row['bio'] ?? '',
+            'location' => $row['location'] ?? '',
+            'avatar' => avatar_url($row['avatar_path']),
+            'hasPassword' => (bool) $row['password_hash'],
+            'createdAt' => iso($row['created_at']),
+            'isOfficial' => $row['username'] === OFFICIAL,
+            'counts' => [
+                'posts' => (int) q('SELECT COUNT(*) FROM posts WHERE user_id = ?', [$u['id']])->fetchColumn(),
+                'likesGiven' => (int) q('SELECT COUNT(*) FROM likes WHERE user_id = ?', [$u['id']])->fetchColumn(),
+                'comments' => (int) q('SELECT COUNT(*) FROM comments WHERE user_id = ?', [$u['id']])->fetchColumn(),
+                'devices' => (int) q('SELECT COUNT(*) FROM sessions WHERE user_id = ? AND expires_at > UTC_TIMESTAMP()', [$u['id']])->fetchColumn(),
+            ],
+        ]]);
+
+    case 'POST me/profile':
+        $u = require_user();
+        $b = body();
+        $name = text_in($b, 'displayName', 40, 'Display name', false);
+        $bio = text_in($b, 'bio', 300, 'Bio', false);
+        $loc = text_in($b, 'location', 60, 'Location', false);
+        $bio = preg_replace("/\n{3,}/", "\n\n", str_replace("\r", '', $bio));
+        rate_limit('profile:' . $u['id'], 60, 3600);
+        q('UPDATE users SET display_name = ?, bio = ?, location = ? WHERE id = ?',
+            [$name === '' ? null : $name, $bio === '' ? null : $bio, $loc === '' ? null : $loc, $u['id']]);
+        json_out(['ok' => true]);
+
+    case 'POST me/avatar':
+        $u = require_user();
+        rate_limit('avatar:' . $u['id'], 20, 3600);
+        $path = save_upload($_FILES['photo'] ?? [], true, 400);
+        $old = q('SELECT avatar_path FROM users WHERE id = ?', [$u['id']])->fetchColumn();
+        q('UPDATE users SET avatar_path = ? WHERE id = ?', [$path, $u['id']]);
+        if ($old) {
+            delete_image($old);
+        }
+        json_out(['avatar' => avatar_url($path)]);
+
+    case 'POST me/avatar/delete':
+        $u = require_user();
+        $old = q('SELECT avatar_path FROM users WHERE id = ?', [$u['id']])->fetchColumn();
+        q('UPDATE users SET avatar_path = NULL WHERE id = ?', [$u['id']]);
+        if ($old) {
+            delete_image($old);
         }
         json_out(['ok' => true]);
+
+    case 'POST me/username':
+        $u = require_user();
+        if ($u['username'] === OFFICIAL) {
+            fail(400, "The official account's username can't be changed.");
+        }
+        $name = strtolower(ltrim(text_in(body(), 'username', 21, 'Username'), '@'));
+        if (!preg_match(USERNAME_RE, $name)) {
+            fail(400, 'Usernames are 3–20 characters: letters, numbers and _ only.');
+        }
+        if ($name === $u['username']) {
+            json_out(['user' => user_out($u)]);
+        }
+        if (in_array($name, RESERVED, true)) {
+            fail(409, 'That username is taken. Try another!');
+        }
+        rate_limit('rename:' . $u['id'], 3, 86400, 'You can change your username 3 times a day. Try again tomorrow.');
+        try {
+            q('UPDATE users SET username = ? WHERE id = ?', [$name, $u['id']]);
+        } catch (PDOException $e) {
+            if ($e->getCode() === '23000') {
+                fail(409, 'That username is taken. Try another!');
+            }
+            throw $e;
+        }
+        $u['username'] = $name;
+        json_out(['user' => user_out($u)]);
+
+    case 'POST me/password':
+        $u = require_user();
+        rate_limit('chpass:' . $u['id'], 10, 3600, 'Too many tries. Please wait an hour and try again.');
+        $hash = q('SELECT password_hash FROM users WHERE id = ?', [$u['id']])->fetchColumn();
+        if ($hash && !password_verify((string) (body()['current'] ?? ''), $hash)) {
+            fail(400, 'Your current password is wrong.');
+        }
+        $new = password_in('password');
+        q('UPDATE users SET password_hash = ? WHERE id = ?', [password_hash($new, PASSWORD_DEFAULT), $u['id']]);
+        // Log out everywhere else: someone who knew the old password loses access.
+        q('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', [$u['id'], hash('sha256', (string) $_SERVER['HTTP_X_AUTH_TOKEN'])]);
+        json_out(['ok' => true]);
+
+    case 'POST me/logout-others':
+        $u = require_user(false);
+        $n = q('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', [$u['id'], hash('sha256', (string) $_SERVER['HTTP_X_AUTH_TOKEN'])])->rowCount();
+        json_out(['loggedOut' => $n]);
+
+    case 'GET me/liked':
+        $u = require_user();
+        $rows = q(POST_SELECT . ' JOIN likes l ON l.post_id = p.id WHERE l.user_id = ? AND p.is_hidden = 0 ORDER BY l.created_at DESC LIMIT 60', [$u['id']])->fetchAll();
+        json_out(['posts' => array_map('post_out', $rows)]);
+
+    case 'GET me/export':
+        $u = require_user(false);
+        rate_limit('export:' . $u['id'], 10, 3600);
+        $row = q('SELECT email, username, display_name, bio, location, email_verified, created_at FROM users WHERE id = ?', [$u['id']])->fetch();
+        $site = rtrim((string) cfg('site_url', 'https://dogpic.net'), '/');
+        json_out(['export' => [
+            'exportedAt' => iso(now()),
+            'account' => $row,
+            'posts' => array_map(fn ($p) => [
+                'id' => $p['id'], 'dogName' => $p['dog_name'], 'breed' => $p['breed'], 'caption' => $p['caption'],
+                'photo' => $site . '/uploads/' . $p['image_path'], 'likes' => (int) $p['like_count'],
+                'comments' => (int) $p['comment_count'], 'createdAt' => iso($p['created_at']),
+            ], q('SELECT * FROM posts WHERE user_id = ? ORDER BY id', [$u['id']])->fetchAll()),
+            'comments' => q('SELECT post_id, body, created_at FROM comments WHERE user_id = ? ORDER BY id', [$u['id']])->fetchAll(),
+            'likes' => q('SELECT post_id, created_at FROM likes WHERE user_id = ? ORDER BY created_at', [$u['id']])->fetchAll(),
+        ]]);
 
     // ---------- Posts ----------
 
@@ -324,12 +439,13 @@ switch ("$method $route") {
 
     case 'GET comments':
         $id = int_in($_GET['postId'] ?? '');
-        $rows = q('SELECT c.id, c.post_id, c.user_id, c.body, c.created_at, u.username
+        $rows = q('SELECT c.id, c.post_id, c.user_id, c.body, c.created_at, u.username, u.avatar_path
                    FROM comments c JOIN users u ON u.id = c.user_id
                    WHERE c.post_id = ? ORDER BY c.id LIMIT 300', [$id])->fetchAll();
         json_out(['comments' => array_map(fn ($c) => [
             'id' => (string) $c['id'], 'postId' => (string) $c['post_id'], 'userId' => (string) $c['user_id'],
-            'username' => $c['username'], 'body' => $c['body'], 'createdAt' => iso($c['created_at']),
+            'username' => $c['username'], 'avatar' => avatar_url($c['avatar_path']),
+            'body' => $c['body'], 'createdAt' => iso($c['created_at']),
         ], $rows)]);
 
     case 'POST comment':
@@ -345,7 +461,8 @@ switch ("$method $route") {
         q('UPDATE posts SET comment_count = comment_count + 1 WHERE id = ?', [$id]);
         json_out(['comment' => [
             'id' => (string) $cid, 'postId' => (string) $id, 'userId' => (string) $u['id'],
-            'username' => $u['username'], 'body' => $text, 'createdAt' => iso(now()),
+            'username' => $u['username'], 'avatar' => avatar_url($u['avatar_path'] ?? null),
+            'body' => $text, 'createdAt' => iso(now()),
         ]]);
 
     case 'POST comment/delete':
@@ -370,14 +487,18 @@ switch ("$method $route") {
         if (!preg_match(USERNAME_RE, $name)) {
             json_out(['profile' => null]);
         }
-        $user = q('SELECT id, username, created_at FROM users WHERE username = ? AND is_banned = 0', [$name])->fetch();
+        $user = q('SELECT id, username, display_name, bio, location, avatar_path, created_at FROM users WHERE username = ? AND is_banned = 0', [$name])->fetch();
         if (!$user) {
             json_out(['profile' => null]);
         }
         $posts = q('SELECT created_at, like_count, challenge_date, breed FROM posts WHERE user_id = ? AND is_hidden = 0', [$user['id']])->fetchAll();
         $comments = (int) q('SELECT COUNT(*) FROM comments WHERE user_id = ?', [$user['id']])->fetchColumn();
         json_out(['profile' => [
-            'user' => ['id' => (string) $user['id'], 'username' => $user['username'], 'createdAt' => iso($user['created_at'])],
+            'user' => [
+                'id' => (string) $user['id'], 'username' => $user['username'], 'createdAt' => iso($user['created_at']),
+                'displayName' => $user['display_name'] ?? '', 'bio' => $user['bio'] ?? '', 'location' => $user['location'] ?? '',
+                'avatar' => avatar_url($user['avatar_path']),
+            ],
             'posts' => array_map(fn ($p) => [
                 'createdAt' => iso($p['created_at']), 'likes' => (int) $p['like_count'],
                 'challengeDate' => $p['challenge_date'], 'breed' => $p['breed'],
@@ -398,6 +519,140 @@ switch ("$method $route") {
                  report_count = report_count + 1 WHERE id = ?', [(int) cfg('auto_hide_reports', 3), $id]);
         }
         json_out(['ok' => true]);
+
+
+    // ---------- Admin dashboard (dogpic.net/adminaccess/1) ----------
+
+    case 'GET admin/stats':
+        require_admin();
+        $one = fn (string $sql, array $a = []) => (int) q($sql, $a)->fetchColumn();
+        $ago = fn (int $s) => gmdate('Y-m-d H:i:s', time() - $s);
+        $days = [];
+        for ($i = 13; $i >= 0; $i--) {
+            $d = gmdate('Y-m-d', time() - $i * 86400);
+            $days[$d] = ['date' => $d, 'users' => 0, 'posts' => 0, 'comments' => 0, 'likes' => 0];
+        }
+        $since = array_key_first($days) . ' 00:00:00';
+        foreach (['users' => 'users', 'posts' => 'posts', 'comments' => 'comments', 'likes' => 'likes'] as $k => $table) {
+            foreach (q("SELECT DATE(created_at) d, COUNT(*) n FROM $table WHERE created_at >= ? GROUP BY d", [$since])->fetchAll() as $r) {
+                if (isset($days[$r['d']])) {
+                    $days[$r['d']][$k] = (int) $r['n'];
+                }
+            }
+        }
+        json_out(['stats' => [
+            'users' => $one('SELECT COUNT(*) FROM users'),
+            'usersVerified' => $one('SELECT COUNT(*) FROM users WHERE email_verified = 1 AND username IS NOT NULL'),
+            'usersBanned' => $one('SELECT COUNT(*) FROM users WHERE is_banned = 1'),
+            'usersToday' => $one('SELECT COUNT(*) FROM users WHERE created_at >= ?', [gmdate('Y-m-d 00:00:00')]),
+            'users7d' => $one('SELECT COUNT(*) FROM users WHERE created_at >= ?', [$ago(7 * 86400)]),
+            'onlineNow' => $one('SELECT COUNT(*) FROM users WHERE last_seen_at >= ?', [$ago(15 * 60)]),
+            'active24h' => $one('SELECT COUNT(*) FROM users WHERE last_seen_at >= ?', [$ago(86400)]),
+            'active7d' => $one('SELECT COUNT(*) FROM users WHERE last_seen_at >= ?', [$ago(7 * 86400)]),
+            'posts' => $one('SELECT COUNT(*) FROM posts'),
+            'postsHidden' => $one('SELECT COUNT(*) FROM posts WHERE is_hidden = 1'),
+            'postsReported' => $one('SELECT COUNT(*) FROM posts WHERE report_count > 0'),
+            'postsToday' => $one('SELECT COUNT(*) FROM posts WHERE created_at >= ?', [gmdate('Y-m-d 00:00:00')]),
+            'comments' => $one('SELECT COUNT(*) FROM comments'),
+            'likes' => $one('SELECT COUNT(*) FROM likes'),
+            'days' => array_values($days),
+            'topBreeds' => q('SELECT breed, COUNT(*) n FROM posts GROUP BY breed ORDER BY n DESC LIMIT 8')->fetchAll(),
+            'topUsers' => q('SELECT u.username, COUNT(p.id) posts, COALESCE(SUM(p.like_count), 0) likes FROM users u JOIN posts p ON p.user_id = u.id
+                             GROUP BY u.id ORDER BY likes DESC, posts DESC LIMIT 8')->fetchAll(),
+        ]]);
+
+    case 'GET admin/users':
+        require_admin();
+        $where = ['1=1'];
+        $args = [];
+        if (($term = trim((string) ($_GET['q'] ?? ''))) !== '') {
+            $like = '%' . addcslashes(mb_substr($term, 0, 100), '%_\\') . '%';
+            $where[] = '(u.email LIKE ? OR u.username LIKE ? OR u.display_name LIKE ?)';
+            array_push($args, $like, $like, $like);
+        }
+        $filter = (string) ($_GET['filter'] ?? '');
+        if ($filter === 'banned') {
+            $where[] = 'u.is_banned = 1';
+        } elseif ($filter === 'unverified') {
+            $where[] = '(u.email_verified = 0 OR u.username IS NULL)';
+        } elseif ($filter === 'online') {
+            $where[] = 'u.last_seen_at >= ?';
+            $args[] = gmdate('Y-m-d H:i:s', time() - 15 * 60);
+        }
+        $offset = max(0, min(100000, (int) ($_GET['offset'] ?? 0)));
+        $rows = q('SELECT u.*,
+                     (SELECT COUNT(*) FROM posts WHERE user_id = u.id) posts,
+                     (SELECT COUNT(*) FROM comments WHERE user_id = u.id) comments,
+                     (SELECT COUNT(*) FROM likes WHERE user_id = u.id) likes_given
+                   FROM users u WHERE ' . implode(' AND ', $where) . " ORDER BY u.id DESC LIMIT 50 OFFSET $offset", $args)->fetchAll();
+        json_out(['users' => array_map(fn ($r) => [
+            'id' => (string) $r['id'], 'email' => $r['email'], 'username' => $r['username'],
+            'displayName' => $r['display_name'] ?? '', 'avatar' => avatar_url($r['avatar_path']),
+            'verified' => (bool) $r['email_verified'], 'hasPassword' => (bool) $r['password_hash'],
+            'banned' => (bool) $r['is_banned'], 'isAdmin' => is_admin($r), 'isOfficial' => $r['username'] === OFFICIAL,
+            'createdAt' => iso($r['created_at']), 'lastSeen' => iso($r['last_seen_at']),
+            'posts' => (int) $r['posts'], 'comments' => (int) $r['comments'], 'likesGiven' => (int) $r['likes_given'],
+        ], $rows)]);
+
+    case 'POST admin/user':
+        $admin = require_admin();
+        $id = int_in(body()['id'] ?? '');
+        $action = (string) (body()['action'] ?? '');
+        $target = q('SELECT * FROM users WHERE id = ?', [$id])->fetch();
+        if (!$target) {
+            fail(404, 'That user no longer exists.');
+        }
+        if ($action === 'unban') {
+            q('UPDATE users SET is_banned = 0 WHERE id = ?', [$id]);
+        } elseif ($action === 'verify') {
+            q('UPDATE users SET email_verified = 1 WHERE id = ?', [$id]);
+        } elseif ($action === 'ban' || $action === 'delete') {
+            if ($target['id'] == $admin['id'] || is_admin($target) || $target['username'] === OFFICIAL) {
+                fail(400, "You can't do that to an admin or the official account.");
+            }
+            $action === 'ban' ? ban_user($id, $admin) : delete_user($id);
+        } else {
+            fail(400, 'Unknown action.');
+        }
+        json_out(['ok' => true]);
+
+    case 'GET admin/posts':
+        require_admin();
+        $where = ['1=1'];
+        $args = [];
+        if (($term = trim((string) ($_GET['q'] ?? ''))) !== '') {
+            $like = '%' . addcslashes(mb_substr($term, 0, 60), '%_\\') . '%';
+            $where[] = '(p.dog_name LIKE ? OR p.breed LIKE ? OR p.caption LIKE ? OR u.username LIKE ?)';
+            array_push($args, $like, $like, $like, $like);
+        }
+        $filter = (string) ($_GET['filter'] ?? '');
+        if ($filter === 'hidden') {
+            $where[] = 'p.is_hidden = 1';
+        } elseif ($filter === 'reported') {
+            $where[] = 'p.report_count > 0';
+        }
+        $offset = max(0, min(100000, (int) ($_GET['offset'] ?? 0)));
+        $rows = q(POST_SELECT . ' WHERE ' . implode(' AND ', $where) . " ORDER BY p.id DESC LIMIT 48 OFFSET $offset", $args)->fetchAll();
+        json_out(['posts' => array_map(fn ($r) => post_out($r) + ['hidden' => (bool) $r['is_hidden'], 'reports' => (int) $r['report_count']], $rows)]);
+
+    case 'GET admin/comments':
+        require_admin();
+        $where = ['1=1'];
+        $args = [];
+        if (($term = trim((string) ($_GET['q'] ?? ''))) !== '') {
+            $like = '%' . addcslashes(mb_substr($term, 0, 60), '%_\\') . '%';
+            $where[] = '(c.body LIKE ? OR u.username LIKE ?)';
+            array_push($args, $like, $like);
+        }
+        $offset = max(0, min(100000, (int) ($_GET['offset'] ?? 0)));
+        $rows = q('SELECT c.id, c.post_id, c.body, c.created_at, u.username, u.avatar_path, p.dog_name, p.image_path
+                   FROM comments c JOIN users u ON u.id = c.user_id JOIN posts p ON p.id = c.post_id
+                   WHERE ' . implode(' AND ', $where) . " ORDER BY c.id DESC LIMIT 50 OFFSET $offset", $args)->fetchAll();
+        json_out(['comments' => array_map(fn ($c) => [
+            'id' => (string) $c['id'], 'postId' => (string) $c['post_id'], 'body' => $c['body'],
+            'username' => $c['username'], 'avatar' => avatar_url($c['avatar_path']),
+            'dogName' => $c['dog_name'], 'image' => image_url($c['image_path']), 'createdAt' => iso($c['created_at']),
+        ], $rows)]);
 
     case 'GET admin/reports':
         require_admin();
@@ -422,7 +677,7 @@ switch ("$method $route") {
         json_out(['added' => $added]);
 
     case 'POST admin/post':
-        require_admin();
+        $admin = require_admin();
         $id = int_in(body()['id'] ?? '');
         $action = (string) (body()['action'] ?? '');
         $row = q('SELECT user_id, image_path FROM posts WHERE id = ?', [$id])->fetch();
@@ -431,20 +686,14 @@ switch ("$method $route") {
         }
         if ($action === 'hide') {
             q('UPDATE posts SET is_hidden = 1 WHERE id = ?', [$id]);
-        } elseif ($action === 'approve') {
+        } elseif ($action === 'approve' || $action === 'unhide') {
             q('DELETE FROM reports WHERE post_id = ?', [$id]);
             q('UPDATE posts SET is_hidden = 0, report_count = 0 WHERE id = ?', [$id]);
         } elseif ($action === 'delete') {
             q('DELETE FROM posts WHERE id = ?', [$id]);
             delete_image($row['image_path']);
         } elseif ($action === 'ban') {
-            $paths = q('SELECT image_path FROM posts WHERE user_id = ?', [$row['user_id']])->fetchAll(PDO::FETCH_COLUMN);
-            q('UPDATE users SET is_banned = 1 WHERE id = ?', [$row['user_id']]);
-            q('DELETE FROM sessions WHERE user_id = ?', [$row['user_id']]);
-            q('DELETE FROM posts WHERE user_id = ?', [$row['user_id']]);
-            foreach ($paths as $p) {
-                delete_image($p);
-            }
+            ban_user((int) $row['user_id'], $admin);
         } else {
             fail(400, 'Unknown action.');
         }
@@ -452,6 +701,40 @@ switch ("$method $route") {
 
     default:
         fail(404, 'Not found.');
+}
+
+// Deletes an account and everything in it (posts, photos, likes, comments).
+function delete_user(int $id): void
+{
+    $paths = q('SELECT image_path FROM posts WHERE user_id = ?', [$id])->fetchAll(PDO::FETCH_COLUMN);
+    $avatar = q('SELECT avatar_path FROM users WHERE id = ?', [$id])->fetchColumn();
+    // Fix like/comment counters on other people's posts before the cascade removes this user's rows.
+    q('UPDATE posts p JOIN likes l ON l.post_id = p.id SET p.like_count = GREATEST(CAST(p.like_count AS SIGNED) - 1, 0) WHERE l.user_id = ?', [$id]);
+    q('UPDATE posts p JOIN (SELECT post_id, COUNT(*) n FROM comments WHERE user_id = ? GROUP BY post_id) c ON c.post_id = p.id
+       SET p.comment_count = GREATEST(CAST(p.comment_count AS SIGNED) - c.n, 0)', [$id]);
+    q('DELETE FROM users WHERE id = ?', [$id]);
+    foreach ($paths as $p) {
+        delete_image($p);
+    }
+    if ($avatar) {
+        delete_image($avatar);
+    }
+}
+
+// Suspends an account: logs it out everywhere, stops it logging in, and deletes its posts.
+function ban_user(int $id, array $admin): void
+{
+    $target = q('SELECT * FROM users WHERE id = ?', [$id])->fetch();
+    if (!$target || $target['id'] == $admin['id'] || is_admin($target) || $target['username'] === OFFICIAL) {
+        fail(400, "You can't ban an admin or the official account.");
+    }
+    $paths = q('SELECT image_path FROM posts WHERE user_id = ?', [$id])->fetchAll(PDO::FETCH_COLUMN);
+    q('UPDATE users SET is_banned = 1 WHERE id = ?', [$id]);
+    q('DELETE FROM sessions WHERE user_id = ?', [$id]);
+    q('DELETE FROM posts WHERE user_id = ?', [$id]);
+    foreach ($paths as $p) {
+        delete_image($p);
+    }
 }
 
 // Posts any photo in starter/dogs.json that @dogpic hasn't posted yet, and returns how many it posted.

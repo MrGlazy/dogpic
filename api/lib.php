@@ -66,6 +66,16 @@ function install_if_needed(PDO $pdo): void
                     ADD COLUMN email_verified TINYINT(1) NOT NULL DEFAULT 0 AFTER password_hash');
         $pdo->exec('UPDATE users SET email_verified = 1');
     }
+    // Profile details (settings page) and "last seen" for the admin page.
+    try {
+        $pdo->query('SELECT bio FROM users LIMIT 0');
+    } catch (PDOException $e) {
+        $pdo->exec('ALTER TABLE users ADD COLUMN display_name VARCHAR(40) NULL AFTER is_banned,
+                    ADD COLUMN bio VARCHAR(300) NULL AFTER display_name,
+                    ADD COLUMN location VARCHAR(60) NULL AFTER bio,
+                    ADD COLUMN avatar_path VARCHAR(120) NULL AFTER location,
+                    ADD COLUMN last_seen_at DATETIME NULL AFTER avatar_path');
+    }
     // Sites set up before starter photos were tracked get the table.
     try {
         $pdo->query('SELECT 1 FROM starter_posts LIMIT 0');
@@ -196,11 +206,15 @@ function current_user(): ?array
     if (!preg_match('/^[a-f0-9]{64}$/', $token)) {
         return null;
     }
-    $row = q('SELECT u.id, u.email, u.username, u.is_banned, u.created_at
+    $row = q('SELECT u.id, u.email, u.username, u.is_banned, u.avatar_path, u.last_seen_at, u.password_hash, u.created_at
               FROM sessions s JOIN users u ON u.id = s.user_id
               WHERE s.token_hash = ? AND s.expires_at > UTC_TIMESTAMP()', [hash('sha256', $token)])->fetch();
     if ($row && !$row['is_banned']) {
         $user = $row;
+        // "Last seen" for the admin page, written at most every 5 minutes per person.
+        if (!$row['last_seen_at'] || strtotime($row['last_seen_at'] . ' UTC') < time() - 300) {
+            q('UPDATE users SET last_seen_at = ? WHERE id = ?', [now(), $row['id']]);
+        }
     }
     return $user;
 }
@@ -242,7 +256,13 @@ function user_out(array $u): array
         'username' => $u['username'],
         'needsUsername' => !$u['username'],
         'isAdmin' => is_admin($u),
+        'avatar' => avatar_url($u['avatar_path'] ?? null),
     ];
+}
+
+function avatar_url(?string $path): ?string
+{
+    return $path ? image_url($path) : null;
 }
 
 function code_hash(string $email, string $purpose, string $code): string
@@ -330,6 +350,7 @@ function start_session(array $user): void
     $token = bin2hex(random_bytes(32));
     q('INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)',
         [hash('sha256', $token), $user['id'], gmdate('Y-m-d H:i:s', time() + 90 * 86400), now()]);
+    q('UPDATE users SET last_seen_at = ? WHERE id = ?', [now(), $user['id']]);
     q('DELETE FROM sessions WHERE expires_at < UTC_TIMESTAMP()');
     json_out(['token' => $token, 'user' => user_out($user)]);
 }
@@ -347,6 +368,7 @@ function post_out(array $r): array
         'id' => (string) $r['id'],
         'userId' => (string) $r['user_id'],
         'username' => $r['username'],
+        'avatar' => avatar_url($r['avatar_path'] ?? null),
         'image' => image_url($r['image_path']),
         'dogName' => $r['dog_name'],
         'breed' => $r['breed'],
@@ -368,7 +390,8 @@ function delete_image(string $path): void
 
 // Checks an uploaded photo, shrinks it and saves it as a clean JPEG
 // (re-encoding also strips hidden data such as the GPS location from phone photos).
-function save_upload(array $file): string
+// $square: crop to a centred square (profile photos), at most $max pixels wide.
+function save_upload(array $file, bool $square = false, int $max = 1600): string
 {
     if (($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
         $tooBig = in_array($file['error'] ?? 0, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true);
@@ -390,12 +413,19 @@ function save_upload(array $file): string
     }
     $w = imagesx($src);
     $h = imagesy($src);
-    $scale = min(1, 1600 / max($w, $h));
+    $sx = $sy = 0;
+    if ($square) {
+        $side = min($w, $h);
+        $sx = intdiv($w - $side, 2);
+        $sy = intdiv($h - $side, 2);
+        $w = $h = $side;
+    }
+    $scale = min(1, $max / max($w, $h));
     $nw = max(1, (int) round($w * $scale));
     $nh = max(1, (int) round($h * $scale));
     $dst = imagecreatetruecolor($nw, $nh);
     imagefill($dst, 0, 0, imagecolorallocate($dst, 255, 255, 255)); // transparent PNGs get a white background
-    imagecopyresampled($dst, $src, 0, 0, 0, 0, $nw, $nh, $w, $h);
+    imagecopyresampled($dst, $src, 0, 0, $sx, $sy, $nw, $nh, $w, $h);
 
     $rel = gmdate('Y/m') . '/' . bin2hex(random_bytes(16)) . '.jpg';
     $abs = dirname(__DIR__) . '/uploads/' . $rel;

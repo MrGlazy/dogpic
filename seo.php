@@ -92,7 +92,7 @@ function page_head(string $title, string $desc, ?string $canonical, ?string $ima
 <script type="application/ld+json"><?= json_encode($ld, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
 <?php endforeach; ?>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=<?= ADSENSE_CLIENT ?>" crossorigin="anonymous"></script>
-<link rel="stylesheet" href="/css/styles.css?v=12">
+<link rel="stylesheet" href="/css/styles.css?v=13">
 </head>
 <body class="seo-page">
 <header class="topbar">

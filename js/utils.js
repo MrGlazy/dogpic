@@ -22,7 +22,8 @@ export function utcDayStart(offsetDays = 0) {
   return d.toISOString();
 }
 
-export function avatar(name, size = 32) {
+export function avatar(name, size = 32, photo = null) {
+  if (photo) return `<img class="avatar" src="${esc(photo)}" alt="" style="--s:${size}px" width="${size}" height="${size}" loading="lazy">`;
   const n = String(name || "?");
   let h = 0;
   for (const ch of n) h = (h * 31 + ch.charCodeAt(0)) % 360;

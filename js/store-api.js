@@ -1,7 +1,7 @@
 // js/store-api.js
 // LIVE backend: talks to the PHP API in /api on your Hostinger server.
-import { computeStats } from "./badges.js?v=12";
-import { cleanUsername, checkPostInput } from "./store.js?v=12";
+import { computeStats } from "./badges.js?v=13";
+import { cleanUsername, checkPostInput } from "./store.js?v=13";
 
 const TOKEN_KEY = "dp_token";
 
@@ -15,7 +15,7 @@ export function createApiStore(cfg) {
   };
 
   async function call(route, { method = "GET", params, json, form } = {}) {
-    const url = new URL(cfg.apiUrl, location.href);
+    const url = new URL(cfg.apiUrl, document.baseURI);
     url.searchParams.set("r", route);
     for (const [k, v] of Object.entries(params || {})) {
       if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, v);
@@ -157,6 +157,33 @@ export function createApiStore(cfg) {
     async report(postId, reason) { await call("report", { json: { postId, reason } }); },
 
     // Admin
+    // ---------- Settings ----------
+    async getMe() { return (await call("me")).me; },
+    async saveProfile({ displayName, bio, location }) { await call("me/profile", { json: { displayName, bio, location } }); },
+    async setAvatar(blob) {
+      const form = new FormData();
+      form.append("photo", blob, "avatar.jpg");
+      const { avatar } = await call("me/avatar", { form });
+      if (session) session.avatar = avatar;
+      return avatar;
+    },
+    async removeAvatar() { await call("me/avatar/delete", { json: {} }); if (session) session.avatar = null; },
+    async changeUsername(raw) {
+      const { user } = await call("me/username", { json: { username: cleanUsername(raw) } });
+      session = user;
+      return user;
+    },
+    async changePassword(current, password) { await call("me/password", { json: { current, password } }); },
+    async logOutOthers() { return (await call("me/logout-others", { json: {} })).loggedOut; },
+    async likedPosts() { return (await call("me/liked")).posts; },
+    async exportData() { return (await call("me/export")).export; },
+
+    // ---------- Admin ----------
+    async adminStats() { return (await call("admin/stats")).stats; },
+    async adminUsers(params) { return (await call("admin/users", { params })).users; },
+    async adminUser(id, action) { await call("admin/user", { json: { id, action } }); },
+    async adminPosts(params) { return (await call("admin/posts", { params })).posts; },
+    async adminComments(params) { return (await call("admin/comments", { params })).comments; },
     async adminReports() { return (await call("admin/reports")).posts; },
     async adminAction(id, action) { await call("admin/post", { json: { id, action } }); },
     async adminStarter() { return (await call("admin/starter", { json: {} })).added; },

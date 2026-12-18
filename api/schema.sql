@@ -8,6 +8,11 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash VARCHAR(255) NULL,
   email_verified TINYINT(1) NOT NULL DEFAULT 0,
   is_banned TINYINT(1) NOT NULL DEFAULT 0,
+  display_name VARCHAR(40) NULL,
+  bio VARCHAR(300) NULL,
+  location VARCHAR(60) NULL,
+  avatar_path VARCHAR(120) NULL,
+  last_seen_at DATETIME NULL,
   created_at DATETIME NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
