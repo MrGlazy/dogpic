@@ -1,17 +1,23 @@
 // js/app.js
 // DogPic single-page app. Routes live in the URL hash: #/, #/p/12, #/u/name, #/breed/Corgi …
-import { CONFIG } from "./config.js?v=12";
-import { createStore } from "./store.js?v=12";
-import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=12";
-import { $, esc, timeAgo, avatar, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=12";
-import { todayChallenge, challengeFor } from "./challenge.js?v=12";
-import { computeBadges } from "./badges.js?v=12";
-import { adSlot, initAds } from "./ads.js?v=12";
+import { CONFIG } from "./config.js?v=13";
+import { createStore } from "./store.js?v=13";
+import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=13";
+import { $, esc, timeAgo, avatar, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=13";
+import { todayChallenge, challengeFor } from "./challenge.js?v=13";
+import { computeBadges } from "./badges.js?v=13";
+import { adSlot, initAds } from "./ads.js?v=13";
 
 const PAGE_SIZE = 12;
 const view = $("#view");
 const enc = encodeURIComponent;
-const go = path => { location.hash = "#/" + path; };
+// The admin page lives at its own address (/adminaccess/1); everything else is on the home page.
+const ADMIN_PATH = "/adminaccess/1";
+const onAdminPath = () => location.pathname.replace(/\/$/, "") === ADMIN_PATH;
+const go = path => {
+  if (location.pathname !== "/") location.href = "/#/" + path;
+  else location.hash = "#/" + path;
+};
 const loading = `<div class="loading" role="status"><span class="spinner"></span>Fetching pups…</div>`;
 // Live posts share their own page (/dog/12): Google can index it, and Facebook, WhatsApp, etc. show the photo in the preview.
 const postUrl = id => store?.mode === "live" ? `${CONFIG.siteUrl}/dog/${enc(id)}` : `${CONFIG.siteUrl}/#/p/${enc(id)}`;
@@ -71,6 +77,11 @@ async function route() {
   document.title = DEFAULT_TITLE;
   setActiveNav(page);
   if (me?.needsUsername && page !== "login") return go("login");
+  if (onAdminPath()) {
+    try { return await renderAdmin(); }
+    catch (e) { console.error(e); view.innerHTML = errorBox(e.message || "Something went wrong."); return; }
+    finally { trackView(); }
+  }
   document.body.classList.toggle("auth-page", ["login", "signup", "forgot"].includes(page));
   try {
     switch (page) {
@@ -84,7 +95,8 @@ async function route() {
       case "login": return renderLogin();
       case "signup": return renderSignup();
       case "forgot": return renderForgot();
-      case "admin": return await renderAdmin();
+      case "admin": location.href = ADMIN_PATH; return;
+      case "settings": return await renderSettings();
       default: return await renderFeed({});
     }
   } catch (e) {
@@ -105,7 +117,7 @@ function trackView() {
 }
 
 function setActiveNav(page) {
-  const key = { "": "feed", breed: "feed", search: "feed", new: "new", challenge: "challenge", top: "top", login: "me", signup: "me", forgot: "me", u: "me" }[page];
+  const key = { "": "feed", breed: "feed", search: "feed", new: "new", challenge: "challenge", top: "top", login: "me", signup: "me", forgot: "me", u: "me", settings: "me" }[page];
   document.querySelectorAll("[data-nav]").forEach(a => {
     if (a.dataset.nav === key) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
@@ -115,7 +127,7 @@ function setActiveNav(page) {
 function renderUserSlot() {
   const slot = $("#userSlot");
   if (me?.username) {
-    slot.innerHTML = `<a class="me-link" href="#/u/${enc(me.username)}" title="Your profile">${avatar(me.username, 34)}</a>`;
+    slot.innerHTML = `<a class="me-link" href="#/u/${enc(me.username)}" title="Your profile">${avatar(me.username, 34, me.avatar)}</a>`;
     $("#navMe").href = `#/u/${enc(me.username)}`;
   } else {
     slot.innerHTML = `<a class="btn ghost" href="#/login">Log in</a><a class="btn primary signup-btn" href="#/signup">Sign up</a>`;
@@ -200,7 +212,7 @@ function postCard(p, liked, { big = false } = {}) {
   const ch = p.challengeDate ? challengeFor(p.challengeDate) : null;
   a.innerHTML = `
     <header class="post-head">
-      <a class="user" href="#/u/${enc(p.username)}">${avatar(p.username)}<span>${esc(p.username)}</span>${officialTag(p.username)}</a>
+      <a class="user" href="#/u/${enc(p.username)}">${avatar(p.username, 32, p.avatar)}<span>${esc(p.username)}</span>${officialTag(p.username)}</a>
       <time datetime="${esc(p.createdAt)}">${timeAgo(p.createdAt)}</time>
       <button class="icon-btn more-btn" aria-label="More options for this post">⋯</button>
     </header>
@@ -449,7 +461,7 @@ async function renderPost(id) {
 
 function commentItem(c, p) {
   const li = document.createElement("li");
-  li.innerHTML = `${avatar(c.username, 30)}
+  li.innerHTML = `${avatar(c.username, 30, c.avatar)}
     <div class="c-body"><a href="#/u/${enc(c.username)}"><strong>${esc(c.username)}</strong></a>
       <span class="muted small">${timeAgo(c.createdAt)}</span><p>${esc(c.body)}</p></div>`;
   if (me && (me.id === c.userId || me.id === p.userId)) {
@@ -479,15 +491,18 @@ async function renderProfile(username) {
   document.title = `@${user.username} · DogPic`;
   view.innerHTML = `
     <section class="card profile-head">
-      ${avatar(user.username, 76)}
+      ${avatar(user.username, 76, user.avatar)}
       <div class="ph-main">
-        <h1>@${esc(user.username)}${officialTag(user.username)}</h1>
-        <p class="muted">Joined ${new Date(user.createdAt).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</p>
+        ${user.displayName ? `<h1>${esc(user.displayName)}${officialTag(user.username)}</h1><p class="ph-handle">@${esc(user.username)}</p>`
+          : `<h1>@${esc(user.username)}${officialTag(user.username)}</h1>`}
+        ${user.bio ? `<p class="ph-bio">${esc(user.bio)}</p>` : ""}
+        <p class="muted">${user.location ? `📍 ${esc(user.location)} · ` : ""}Joined ${new Date(user.createdAt).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</p>
         <p class="badge-row" aria-label="Badges earned">${earned.map(b => `<span title="${esc(b.name)}">${b.emoji}</span>`).join("")}</p>
       </div>
       <div class="ph-actions">
         <button id="shareProfile" class="btn small">📤 Share</button>
-        ${isMe && me.isAdmin ? `<a class="btn small" href="#/admin">🛡️ Admin</a>` : ""}
+        ${isMe && store.getMe ? `<a class="btn small" href="#/settings">⚙️ Settings</a>` : ""}
+        ${isMe && me.isAdmin ? `<a class="btn small" href="${ADMIN_PATH}">🛡️ Admin</a>` : ""}
         ${isMe ? `<button id="signOut" class="btn small ghost">Log out</button>` : ""}
       </div>
     </section>
@@ -509,7 +524,7 @@ async function renderProfile(username) {
     </section>
     <h2>${isMe ? "Your pups" : `@${esc(user.username)}'s pups`}</h2>
     <div id="userGrid" class="grid">${loading}</div>
-    ${isMe && store.deleteAccount ? `<p class="danger-zone"><button id="deleteAccount" class="btn small ghost danger">Delete my account</button></p>` : ""}`;
+    ${isMe && store.deleteAccount && !store.getMe ? `<p class="danger-zone"><button id="deleteAccount" class="btn small ghost danger">Delete my account</button></p>` : ""}`;
   $("#deleteAccount")?.addEventListener("click", async () => {
     const r = await ask({
       title: "Delete your account?",
@@ -898,75 +913,29 @@ function renderPickUsername() {
 }
 
 // ---------- Admin: review reported posts ----------
-async function renderAdmin() {
-  const t = ++renderId;
-  document.title = "Admin · DogPic";
-  if (!me?.isAdmin || !store.adminReports) {
-    view.innerHTML = errorBox("This page is only for DogPic admins.");
-    return;
-  }
-  view.innerHTML = `<h1>🛡️ Reported posts</h1>${loading}`;
-  const posts = await store.adminReports();
-  if (t !== renderId) return;
-  view.innerHTML = `<section class="card admin-starter">
-      <h2>🐶 Starter photos</h2>
-      <p class="muted">Posts the photos in the site's <code>starter</code> folder (starting with Aston!) from the official <strong>@dogpic</strong> account,
-        so your first visitors see some pups. You only need to do this once.</p>
-      <button id="starterBtn" class="btn primary">Post starter photos</button>
-    </section>
-    <h1>🛡️ Reported posts</h1>
-    <p class="muted">Posts are hidden automatically once enough people report them. Approve to show a post again.</p>
-    <div id="adminList" class="admin-list">${posts.length ? "" : `<section class="card center"><p>Nothing to review. 🎉</p></section>`}</div>`;
-  $("#starterBtn").onclick = async e => {
-    const btn = e.currentTarget;
-    btn.disabled = true;
-    btn.textContent = "Posting…";
-    try {
-      const n = await store.adminStarter();
-      toast(n === 1 ? "Starter photo posted 🎉" : `Posted ${n} starter photos 🎉`);
-      go("u/dogpic");
-    } catch (err) {
-      toast(err.message);
-      btn.disabled = false;
-      btn.textContent = "Post starter photos";
-    }
+// Settings and admin pages live in their own files, loaded only when opened.
+function pageContext() {
+  return {
+    view, store, loading, ADMIN_PATH,
+    get me() { return me; },
+    setMe(u) { me = u; renderUserSlot(); },
+    go, ask, errorBox, thumbGrid, onSubmit, passwordField, wirePasswordToggles, officialTag,
+    newRender: () => ++renderId, isCurrent: t => t === renderId,
   };
-  const list = $("#adminList");
-  for (const p of posts) {
-    const row = document.createElement("section");
-    row.className = "card admin-row";
-    row.innerHTML = `
-      <a href="#/p/${enc(p.id)}"><img src="${esc(p.image)}" alt="" loading="lazy"></a>
-      <div class="admin-info">
-        <strong>${esc(p.dogName)}</strong> <span class="muted">${esc(p.breed)} · @${esc(p.username)} · ${timeAgo(p.createdAt)}</span>
-        ${p.caption ? `<p class="caption">${esc(p.caption)}</p>` : ""}
-        <p class="small">${p.hidden ? `<span class="status hidden">Hidden</span>` : `<span class="status">Visible</span>`}
-          ${p.reports} report${p.reports === 1 ? "" : "s"}: ${p.reasons.map(esc).join(", ") || "none"}</p>
-        <div class="admin-actions">
-          <button class="btn small" data-a="approve">✅ Approve</button>
-          ${p.hidden ? "" : `<button class="btn small" data-a="hide">🙈 Hide</button>`}
-          <button class="btn small danger" data-a="delete">🗑️ Delete post</button>
-          <button class="btn small danger" data-a="ban">⛔ Ban user</button>
-        </div>
-      </div>`;
-    row.querySelectorAll("[data-a]").forEach(b => b.onclick = async () => {
-      const a = b.dataset.a;
-      if (a === "ban") {
-        const r = await ask({
-          title: `Ban @${p.username}?`,
-          html: "<p>They'll be logged out, can't log in again, and all their posts are deleted.</p>",
-          actions: [{ label: "Ban", value: "yes", kind: "danger" }, { label: "Cancel", value: "" }],
-        });
-        if (r.value !== "yes") return;
-      }
-      try {
-        await store.adminAction(p.id, a);
-        toast({ approve: "Approved", hide: "Hidden", delete: "Deleted", ban: "User banned" }[a]);
-        renderAdmin();
-      } catch (e) { toast(e.message); }
-    });
-    list.append(row);
+}
+
+async function renderSettings() {
+  const { renderSettingsPage } = await import("./settings.js?v=13");
+  return renderSettingsPage(pageContext());
+}
+
+async function renderAdmin() {
+  document.title = "Admin · DogPic";
+  if (!document.querySelector('meta[name="robots"][content^="noindex"]')) {
+    document.head.insertAdjacentHTML("beforeend", '<meta name="robots" content="noindex, nofollow">');
   }
+  const { renderAdminPage } = await import("./admin.js?v=13");
+  return renderAdminPage(pageContext());
 }
 
 // ---------- Daily challenge ----------
@@ -1030,7 +999,7 @@ async function renderLeaderboard() {
       <section class="card"><h2>Most-loved breeds</h2><ol class="mini-list">${sum("breed").slice(0, 8).map(([b, n]) =>
         `<li><a href="#/breed/${enc(b)}">${esc(b)}</a><span>❤️ ${n}</span></li>`).join("")}</ol></section>
       <section class="card"><h2>Top dog parents</h2><ol class="mini-list">${sum("username").slice(0, 8).map(([u, n]) =>
-        `<li><a href="#/u/${enc(u)}">${avatar(u, 24)} @${esc(u)}</a><span>❤️ ${n}</span></li>`).join("")}</ol></section>
+        `<li><a href="#/u/${enc(u)}">${avatar(u, 24, posts.find(p => p.username === u)?.avatar)} @${esc(u)}</a><span>❤️ ${n}</span></li>`).join("")}</ol></section>
     </div>`;
   if (posts.length) view.querySelector(".rank-list").after(adSlot("feed"));
 }
