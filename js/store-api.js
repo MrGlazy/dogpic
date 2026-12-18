@@ -1,7 +1,7 @@
 // js/store-api.js
 // LIVE backend: talks to the PHP API in /api on your Hostinger server.
-import { computeStats } from "./badges.js?v=11";
-import { cleanUsername, checkPostInput } from "./store.js?v=11";
+import { computeStats } from "./badges.js?v=12";
+import { cleanUsername, checkPostInput } from "./store.js?v=12";
 
 const TOKEN_KEY = "dp_token";
 
@@ -45,9 +45,12 @@ export function createApiStore(cfg) {
     mode: "live",
     maxImageSize: 1600,
 
+    googleClientId: "",
+
     async init() {
-      const { user } = await call("session");
+      const { user, googleClientId } = await call("session");
       session = user;
+      this.googleClientId = googleClientId || "";
       if (!user && token()) localStorage.removeItem(TOKEN_KEY);
     },
 
@@ -63,6 +66,11 @@ export function createApiStore(cfg) {
       const data = await call("auth/login", { json: { login: String(login).trim(), password } });
       if (data.needsVerification) return data;
       return keep(data);
+    },
+
+    // "Sign in with Google": Google gives the browser a signed token; the server checks it with Google.
+    async googleSignIn(credential) {
+      return keep(await call("auth/google", { json: { credential } }));
     },
 
     async verifyEmail(email, code) {

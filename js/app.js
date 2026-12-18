@@ -1,12 +1,12 @@
 // js/app.js
 // DogPic single-page app. Routes live in the URL hash: #/, #/p/12, #/u/name, #/breed/Corgi …
-import { CONFIG } from "./config.js?v=11";
-import { createStore } from "./store.js?v=11";
-import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=11";
-import { $, esc, timeAgo, avatar, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=11";
-import { todayChallenge, challengeFor } from "./challenge.js?v=11";
-import { computeBadges } from "./badges.js?v=11";
-import { adSlot, initAds } from "./ads.js?v=11";
+import { CONFIG } from "./config.js?v=12";
+import { createStore } from "./store.js?v=12";
+import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=12";
+import { $, esc, timeAgo, avatar, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=12";
+import { todayChallenge, challengeFor } from "./challenge.js?v=12";
+import { computeBadges } from "./badges.js?v=12";
+import { adSlot, initAds } from "./ads.js?v=12";
 
 const PAGE_SIZE = 12;
 const view = $("#view");
@@ -631,6 +631,50 @@ async function myBadges() {
   } catch { return []; }
 }
 
+
+// ---------- Sign in with Google ----------
+// Shows Google's own button when the site has a Google Client ID set up (see api/index.php).
+let googleScript;
+function loadGoogle() {
+  googleScript ??= new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = "https://accounts.google.com/gsi/client";
+    s.async = true;
+    s.onload = resolve;
+    s.onerror = () => { googleScript = null; reject(new Error("Couldn't load Google sign-in.")); };
+    document.head.append(s);
+  });
+  return googleScript;
+}
+
+function googleBlock() {
+  return store.googleClientId ? `<div class="google-wrap"><div id="googleBtn" class="google-btn"></div></div>
+    <p class="or-line"><span>or</span></p>` : "";
+}
+
+async function wireGoogle(text) {
+  const slot = $("#googleBtn");
+  if (!slot) return;
+  try {
+    await loadGoogle();
+    if (!document.body.contains(slot)) return;
+    google.accounts.id.initialize({
+      client_id: store.googleClientId,
+      callback: async ({ credential }) => {
+        try {
+          const { user } = await store.googleSignIn(credential);
+          if (user.needsUsername) { me = user; renderUserSlot(); return renderPickUsername(); }
+          await afterLogin();
+        } catch (err) { toast(err.message); }
+      },
+    });
+    google.accounts.id.renderButton(slot, { theme: "outline", size: "large", shape: "pill", text, width: Math.min(360, slot.clientWidth || 360) });
+  } catch {
+    slot.closest(".google-wrap")?.nextElementSibling?.remove();
+    slot.closest(".google-wrap")?.remove();
+  }
+}
+
 // ---------- Sign up / Log in / Verify / Forgot password ----------
 async function afterLogin() {
   me = await store.getSession();
@@ -691,6 +735,7 @@ function renderLogin() {
   if (me?.needsUsername) return renderPickUsername();
   if (store.mode === "demo") return renderDemoLogin();
   view.innerHTML = authShell("Log in", "Welcome back! 🐾", `
+    ${googleBlock()}
     <form id="loginForm">
       <label>Email or username<input name="login" required autocomplete="username" placeholder="you@example.com"></label>
       ${passwordField()}
@@ -699,6 +744,7 @@ function renderLogin() {
     </form>
     <p class="auth-switch">New to DogPic? <a href="#/signup">Create an account</a></p>`);
   wirePasswordToggles();
+  wireGoogle("signin_with");
   $("#loginForm").login.focus();
   onSubmit($("#loginForm"), "Logging in…", async f => {
     const r = await store.logIn(f.login.value, f.password.value);
@@ -716,6 +762,7 @@ function renderSignup() {
   if (me?.username) return go("u/" + enc(me.username));
   if (store.mode === "demo") return renderDemoLogin();
   view.innerHTML = authShell("Create your account", "Join the friendliest dog community online. It's free!", `
+    ${googleBlock()}
     <form id="signupForm">
       <label>Username<input name="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}"
         autocomplete="username" placeholder="e.g. biscuits_mom"><span class="hint">3–20 letters, numbers or _ . This is how others see you.</span></label>
@@ -727,6 +774,7 @@ function renderSignup() {
     </form>
     <p class="auth-switch">Already have an account? <a href="#/login">Log in</a></p>`);
   wirePasswordToggles();
+  wireGoogle("signup_with");
   $("#signupForm").username.focus();
   onSubmit($("#signupForm"), "Creating account…", async f => {
     const r = await store.signUp({ username: f.username.value, email: f.email.value, password: f.password.value });
