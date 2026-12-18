@@ -66,6 +66,13 @@ function install_if_needed(PDO $pdo): void
                     ADD COLUMN email_verified TINYINT(1) NOT NULL DEFAULT 0 AFTER password_hash');
         $pdo->exec('UPDATE users SET email_verified = 1');
     }
+    // Sites set up before starter photos were tracked get the table.
+    try {
+        $pdo->query('SELECT 1 FROM starter_posts LIMIT 0');
+    } catch (PDOException $e) {
+        $pdo->exec('CREATE TABLE IF NOT EXISTS starter_posts (file VARCHAR(120) NOT NULL PRIMARY KEY, post_id INT UNSIGNED NULL,
+                    created_at DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+    }
 }
 
 function q(string $sql, array $args = []): PDOStatement
