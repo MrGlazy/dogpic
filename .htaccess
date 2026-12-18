@@ -1,16 +1,24 @@
 Options -Indexes
 ErrorDocument 404 /404.html
 
-# Always use the secure https:// address.
+# Always use the secure https:// address, without "www." (one address per page is better for Google).
 RewriteEngine On
+RewriteCond %{HTTP_HOST} ^www\.(.+)$ [NC]
+RewriteRule ^(.*)$ https://%1%{REQUEST_URI} [L,R=301]
 RewriteCond %{HTTPS} off
 RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# Pages Google can index: /dog/12-aston-golden-retriever, /breed/golden-retriever, /breeds, /sitemap.xml
+RewriteRule ^dog/([0-9]+)(-[a-z0-9-]*)?/?$ dog.php?id=$1 [L,QSA]
+RewriteRule ^breed/([a-z0-9-]+)/?$ breed.php?b=$1 [L,QSA]
+RewriteRule ^breeds/?$ breed.php [L,QSA]
+RewriteRule ^sitemap\.xml$ sitemap.php [L]
 
 # Hostinger's Git deploy keeps a .git folder in public_html: never serve it.
 RedirectMatch 404 /\.git
 
 # Docs, notes and repo files aren't part of the site.
-<FilesMatch "\.(md|sql|sample\.php)$|^\.gitignore$">
+<FilesMatch "\.(md|sql|sample\.php)$|^\.gitignore$|^seo\.php$">
   Require all denied
 </FilesMatch>
 
@@ -31,4 +39,10 @@ RedirectMatch 404 /\.git
   ExpiresActive On
   ExpiresByType image/png "access plus 7 days"
   ExpiresByType image/svg+xml "access plus 7 days"
+  ExpiresByType image/jpeg "access plus 1 year"
+</IfModule>
+
+# Smaller downloads = faster pages (page speed counts for Google too).
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml application/javascript application/json application/xml image/svg+xml application/manifest+json
 </IfModule>

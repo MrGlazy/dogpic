@@ -1,7 +1,7 @@
 // js/store-api.js
 // LIVE backend: talks to the PHP API in /api on your Hostinger server.
-import { computeStats } from "./badges.js?v=9";
-import { cleanUsername, checkPostInput } from "./store.js?v=9";
+import { computeStats } from "./badges.js?v=10";
+import { cleanUsername, checkPostInput } from "./store.js?v=10";
 
 const TOKEN_KEY = "dp_token";
 
