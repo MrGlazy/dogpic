@@ -1,5 +1,12 @@
 [
   {
+    "file": "white-puppy.jpg",
+    "dogName": "White puppy",
+    "breed": "Mixed breed",
+    "caption": "Those eyes! 🥺 A fluffy white pup posing on the boardwalk.",
+    "credit": "Photo: Pixabay (free to use)"
+  },
+  {
     "file": "aston.jpg",
     "dogName": "Aston",
     "breed": "Golden Retriever",

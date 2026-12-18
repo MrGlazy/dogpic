@@ -172,7 +172,7 @@ switch ("$method $route") {
 
     case 'GET posts':
         try {
-            post_starter_photos(true); // first visit ever: create @dogpic and post Aston
+            post_starter_photos(true); // posts any new photo from starter/dogs.json as @dogpic
         } catch (Throwable $e) {
             error_log('DogPic starter photos: ' . $e->getMessage()); // never break the feed over this
         }
@@ -382,7 +382,7 @@ switch ("$method $route") {
         require_admin();
         $added = post_starter_photos();
         if ($added === 0) {
-            fail(409, 'The starter photos are already on the site.');
+            fail(409, 'All the starter photos are already on the site.');
         }
         json_out(['added' => $added]);
 
@@ -419,35 +419,38 @@ switch ("$method $route") {
         fail(404, 'Not found.');
 }
 
-// Posts the photos listed in starter/dogs.json from the official @dogpic account.
-// Returns how many were posted (0 if they're already there).
-function post_starter_photos(bool $onlyIfNew = false): int
+// Posts any photo in starter/dogs.json that @dogpic hasn't posted yet, and returns how many it posted.
+// Each photo is posted once only: deleting one later never brings it back.
+function starter_list(): array
 {
     $dogs = json_decode((string) @file_get_contents(dirname(__DIR__) . '/starter/dogs.json'), true);
-    if (!is_array($dogs) || !$dogs) {
+    return is_array($dogs) ? array_values(array_filter($dogs, fn ($d) => is_array($d) && !empty($d['file']))) : [];
+}
+
+function post_starter_photos(bool $quiet = false): int
+{
+    $dogs = starter_list();
+    if (!$dogs) {
         return 0;
     }
-    $official = q('SELECT * FROM users WHERE username = ?', [OFFICIAL])->fetch();
-    if ($official && $onlyIfNew) {
-        return 0; // already set up once; never re-post (e.g. if you delete the posts on purpose)
+    $done = q('SELECT file FROM starter_posts')->fetchAll(PDO::FETCH_COLUMN);
+    if (!array_diff(array_column($dogs, 'file'), $done)) {
+        return 0; // nothing new: the usual case, one small query
     }
-    // Only one request at a time may do this, so two first visitors can't post Aston twice.
+    // Only one request at a time may post, so two visitors can't post a photo twice.
     if (!q("SELECT GET_LOCK('dogpic_starter', 10)")->fetchColumn()) {
         return 0;
     }
     try {
-        return starter_locked($dogs, $onlyIfNew);
+        return starter_locked($dogs, $quiet);
     } finally {
         q("SELECT RELEASE_LOCK('dogpic_starter')");
     }
 }
 
-function starter_locked(array $dogs, bool $onlyIfNew): int
+function starter_locked(array $dogs, bool $quiet): int
 {
     $official = q('SELECT * FROM users WHERE username = ?', [OFFICIAL])->fetch();
-    if ($official && $onlyIfNew) {
-        return 0; // already set up once; never re-post (e.g. if you delete the posts on purpose)
-    }
     if (!$official) {
         // The account has no password. If you own its email, "Forgot password?" lets you log in as @dogpic.
         $host = parse_url((string) cfg('site_url', 'https://dogpic.net'), PHP_URL_HOST) ?: 'dogpic.net';
@@ -458,32 +461,37 @@ function starter_locked(array $dogs, bool $onlyIfNew): int
         q('INSERT INTO users (email, username, email_verified, created_at) VALUES (?, ?, 1, ?)', [$email, OFFICIAL, now()]);
         $official = q('SELECT * FROM users WHERE username = ?', [OFFICIAL])->fetch();
     }
-    if ((int) q('SELECT COUNT(*) FROM posts WHERE user_id = ?', [$official['id']])->fetchColumn() > 0) {
-        return 0;
+    // Starter photos posted before this list was tracked (e.g. Aston): match them by name.
+    if (!q('SELECT COUNT(*) FROM starter_posts')->fetchColumn()) {
+        foreach ($dogs as $d) {
+            $id = q('SELECT id FROM posts WHERE user_id = ? AND dog_name = ? ORDER BY id LIMIT 1', [$official['id'], $d['dogName']])->fetchColumn();
+            if ($id) {
+                q('INSERT IGNORE INTO starter_posts (file, post_id, created_at) VALUES (?, ?, ?)', [$d['file'], $id, now()]);
+            }
+        }
     }
+    $done = array_flip(q('SELECT file FROM starter_posts')->fetchAll(PDO::FETCH_COLUMN));
+    $todo = array_values(array_filter($dogs, fn ($d) => !isset($done[$d['file']])));
     $added = 0;
-    foreach (array_reverse($dogs) as $i => $d) {
+    // Oldest first, a few minutes apart, so the first one in the list ends up on top of the feed.
+    foreach (array_reverse($todo) as $i => $d) {
         $src = dirname(__DIR__) . '/starter/' . basename((string) $d['file']);
         if (!is_file($src)) {
             continue;
         }
         $rel = gmdate('Y/m') . '/' . bin2hex(random_bytes(16)) . '.jpg';
         $abs = dirname(__DIR__) . '/uploads/' . $rel;
-        if (!is_dir(dirname($abs)) && !mkdir(dirname($abs), 0755, true) && !is_dir(dirname($abs))) {
-            if ($onlyIfNew) {
+        if ((!is_dir(dirname($abs)) && !@mkdir(dirname($abs), 0755, true) && !is_dir(dirname($abs))) || !@copy($src, $abs)) {
+            if ($quiet) {
                 return $added;
             }
             fail(500, "We couldn't save the photos. Check that the uploads folder is writable.");
         }
-        if (!copy($src, $abs)) {
-            if ($onlyIfNew) {
-                return $added;
-            }
-            fail(500, "We couldn't save the photos.");
-        }
         $caption = trim(($d['caption'] ?? '') . (!empty($d['credit']) ? ' 📷 ' . $d['credit'] : ''));
         q('INSERT INTO posts (user_id, image_path, dog_name, breed, caption, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-            [$official['id'], $rel, $d['dogName'], $d['breed'], mb_substr($caption, 0, 300), gmdate('Y-m-d H:i:s', time() - (count($dogs) - $i) * 60)]);
+            [$official['id'], $rel, mb_substr((string) $d['dogName'], 0, 40), mb_substr((string) $d['breed'], 0, 40), mb_substr($caption, 0, 300),
+             gmdate('Y-m-d H:i:s', time() - (count($todo) - $i) * 180)]);
+        q('INSERT INTO starter_posts (file, post_id, created_at) VALUES (?, ?, ?)', [$d['file'], (int) db()->lastInsertId(), now()]);
         $added++;
     }
     return $added;

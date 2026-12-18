@@ -45,6 +45,21 @@ if (count($more) < 6) {
            WHERE p.breed <> ? AND p.is_hidden = 0 ORDER BY p.id DESC LIMIT ' . (6 - count($more)), [$breed])->fetchAll());
 }
 
+// Photos the site posted from other photographers carry a linked credit (author, license, source).
+$credit = null;
+try {
+    $file = q('SELECT file FROM starter_posts WHERE post_id = ?', [$p['id']])->fetchColumn();
+    if ($file) {
+        foreach (json_decode((string) @file_get_contents(__DIR__ . '/starter/dogs.json'), true) ?: [] as $d) {
+            if (($d['file'] ?? '') === $file && !empty($d['author'])) {
+                $credit = $d;
+            }
+        }
+    }
+} catch (Throwable $e) {
+    $credit = null;
+}
+
 $crumbs = [['DogPic', '/'], ['Breeds', '/breeds'], [$breed, breed_path($breed)], [$name, $path]];
 $ld = [
     [
@@ -58,6 +73,9 @@ $ld = [
         'height' => $hgt,
         'uploadDate' => iso_date($p['created_at']),
         'author' => ['@type' => 'Person', 'name' => '@' . $p['username'], 'url' => site() . '/#/u/' . rawurlencode($p['username'])],
+        'creditText' => $credit ? $credit['author'] : '@' . $p['username'],
+        'license' => $credit['licenseUrl'] ?? site() . '/terms.html',
+        'acquireLicensePage' => $credit['source'] ?? site() . '/terms.html',
         'interactionStatistic' => [
             ['@type' => 'InteractionCounter', 'interactionType' => 'https://schema.org/LikeAction', 'userInteractionCount' => (int) $p['like_count']],
             ['@type' => 'InteractionCounter', 'interactionType' => 'https://schema.org/CommentAction', 'userInteractionCount' => (int) $p['comment_count']],
@@ -79,6 +97,9 @@ page_head($title, $desc, $path, $img, $ld);
     <div class="post-body">
       <h1 class="seo-title"><?= h($name) ?> <span class="muted">the <a href="<?= h(breed_path($breed)) ?>"><?= h($breed) ?></a></span></h1>
       <?php if ($caption !== ''): ?><p class="caption"><?= h($caption) ?></p><?php endif; ?>
+      <?php if ($credit): ?><p class="muted small photo-credit">📷 Photo: <a href="<?= h($credit['source'] ?? '#') ?>" rel="nofollow noopener"><?= h($credit['author']) ?></a>,
+        <?php if (!empty($credit['licenseUrl'])): ?><a href="<?= h($credit['licenseUrl']) ?>" rel="license nofollow noopener"><?= h($credit['license']) ?></a><?php else: ?><?= h($credit['license']) ?><?php endif; ?>,
+        via Wikimedia Commons</p><?php endif; ?>
       <p class="muted">❤️ <?= (int) $p['like_count'] ?> <?= (int) $p['like_count'] === 1 ? 'like' : 'likes' ?> · 💬 <?= (int) $p['comment_count'] ?> <?= (int) $p['comment_count'] === 1 ? 'comment' : 'comments' ?></p>
       <p><a class="btn primary" href="/#/p/<?= (int) $p['id'] ?>">❤️ Like or comment</a> <a class="btn" href="/#/new">📸 Share your dog</a></p>
     </div>

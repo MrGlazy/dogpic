@@ -86,3 +86,10 @@ CREATE TABLE IF NOT EXISTS rate_limits (
   hits INT UNSIGNED NOT NULL,
   window_start DATETIME NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Photos from starter/dogs.json already posted by @dogpic (so each is posted once, and never again if deleted).
+CREATE TABLE IF NOT EXISTS starter_posts (
+  file VARCHAR(120) NOT NULL PRIMARY KEY,
+  post_id INT UNSIGNED NULL,
+  created_at DATETIME NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
