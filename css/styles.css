@@ -390,3 +390,11 @@ img.avatar { object-fit: cover; background: #eee; }
 .switch-row { display: flex; gap: 12px; align-items: flex-start; font-weight: 400; cursor: pointer; }
 .switch-row input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--brand); flex: none; }
 .switch-row .small { display: block; }
+
+/* Share picture */
+dialog:has(.share-dlg) { width: min(440px, calc(100% - 32px)); }
+.share-dlg .seg { justify-content: center; margin: 8px 0 12px; }
+.share-preview { display: grid; place-items: center; min-height: 240px; background: var(--brand-soft); border-radius: 16px; padding: 10px; }
+.share-preview img { display: block; max-width: 100%; max-height: 52vh; border-radius: 10px; box-shadow: 0 6px 20px rgba(80, 30, 0, .18); }
+.share-dlg .dlg-actions { flex-wrap: wrap; }
+@media (max-height: 760px), (max-width: 480px) { .share-preview { min-height: 180px; } .share-preview img { max-height: 38vh; } }
