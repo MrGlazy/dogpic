@@ -171,6 +171,11 @@ switch ("$method $route") {
     // ---------- Posts ----------
 
     case 'GET posts':
+        try {
+            post_starter_photos(true); // first visit ever: create @dogpic and post Aston
+        } catch (Throwable $e) {
+            error_log('DogPic starter photos: ' . $e->getMessage()); // never break the feed over this
+        }
         $where = ['p.is_hidden = 0'];
         $args = [];
         if (($b = trim((string) ($_GET['breed'] ?? ''))) !== '') {
@@ -374,44 +379,10 @@ switch ("$method $route") {
         json_out(['posts' => $out]);
 
     case 'POST admin/starter':
-        // One-time: posts the photos listed in starter/dogs.json from the official @dogpic account.
         require_admin();
-        $dogs = json_decode((string) @file_get_contents(dirname(__DIR__) . '/starter/dogs.json'), true);
-        if (!is_array($dogs) || !$dogs) {
-            fail(500, 'The starter photos list (starter/dogs.json) is missing.');
-        }
-        $official = q('SELECT * FROM users WHERE username = ?', [OFFICIAL])->fetch();
-        if (!$official) {
-            // The account has no password. If you own its email, "Forgot password?" lets you log in as @dogpic.
-            $host = parse_url((string) cfg('site_url', 'https://dogpic.net'), PHP_URL_HOST) ?: 'dogpic.net';
-            $email = strtolower((string) cfg('mail_from', "hello@$host"));
-            if (q('SELECT 1 FROM users WHERE email = ?', [$email])->fetch()) {
-                $email = "team@$host";
-            }
-            q('INSERT INTO users (email, username, email_verified, created_at) VALUES (?, ?, 1, ?)', [$email, OFFICIAL, now()]);
-            $official = q('SELECT * FROM users WHERE username = ?', [OFFICIAL])->fetch();
-        }
-        if ((int) q('SELECT COUNT(*) FROM posts WHERE user_id = ?', [$official['id']])->fetchColumn() > 0) {
+        $added = post_starter_photos();
+        if ($added === 0) {
             fail(409, 'The starter photos are already on the site.');
-        }
-        $added = 0;
-        foreach (array_reverse($dogs) as $i => $d) {
-            $src = dirname(__DIR__) . '/starter/' . basename((string) $d['file']);
-            if (!is_file($src)) {
-                continue;
-            }
-            $rel = gmdate('Y/m') . '/' . bin2hex(random_bytes(16)) . '.jpg';
-            $abs = dirname(__DIR__) . '/uploads/' . $rel;
-            if (!is_dir(dirname($abs)) && !mkdir(dirname($abs), 0755, true) && !is_dir(dirname($abs))) {
-                fail(500, "We couldn't save the photos. Check that the uploads folder is writable.");
-            }
-            if (!copy($src, $abs)) {
-                fail(500, "We couldn't save the photos.");
-            }
-            $caption = trim(($d['caption'] ?? '') . (!empty($d['credit']) ? ' 📷 ' . $d['credit'] : ''));
-            q('INSERT INTO posts (user_id, image_path, dog_name, breed, caption, created_at) VALUES (?, ?, ?, ?, ?, ?)',
-                [$official['id'], $rel, $d['dogName'], $d['breed'], mb_substr($caption, 0, 300), gmdate('Y-m-d H:i:s', time() - (count($dogs) - $i) * 60)]);
-            $added++;
         }
         json_out(['added' => $added]);
 
@@ -446,4 +417,74 @@ switch ("$method $route") {
 
     default:
         fail(404, 'Not found.');
+}
+
+// Posts the photos listed in starter/dogs.json from the official @dogpic account.
+// Returns how many were posted (0 if they're already there).
+function post_starter_photos(bool $onlyIfNew = false): int
+{
+    $dogs = json_decode((string) @file_get_contents(dirname(__DIR__) . '/starter/dogs.json'), true);
+    if (!is_array($dogs) || !$dogs) {
+        return 0;
+    }
+    $official = q('SELECT * FROM users WHERE username = ?', [OFFICIAL])->fetch();
+    if ($official && $onlyIfNew) {
+        return 0; // already set up once; never re-post (e.g. if you delete the posts on purpose)
+    }
+    // Only one request at a time may do this, so two first visitors can't post Aston twice.
+    if (!q("SELECT GET_LOCK('dogpic_starter', 10)")->fetchColumn()) {
+        return 0;
+    }
+    try {
+        return starter_locked($dogs, $onlyIfNew);
+    } finally {
+        q("SELECT RELEASE_LOCK('dogpic_starter')");
+    }
+}
+
+function starter_locked(array $dogs, bool $onlyIfNew): int
+{
+    $official = q('SELECT * FROM users WHERE username = ?', [OFFICIAL])->fetch();
+    if ($official && $onlyIfNew) {
+        return 0; // already set up once; never re-post (e.g. if you delete the posts on purpose)
+    }
+    if (!$official) {
+        // The account has no password. If you own its email, "Forgot password?" lets you log in as @dogpic.
+        $host = parse_url((string) cfg('site_url', 'https://dogpic.net'), PHP_URL_HOST) ?: 'dogpic.net';
+        $email = strtolower((string) cfg('mail_from', "hello@$host"));
+        if (q('SELECT 1 FROM users WHERE email = ?', [$email])->fetch()) {
+            $email = "team@$host";
+        }
+        q('INSERT INTO users (email, username, email_verified, created_at) VALUES (?, ?, 1, ?)', [$email, OFFICIAL, now()]);
+        $official = q('SELECT * FROM users WHERE username = ?', [OFFICIAL])->fetch();
+    }
+    if ((int) q('SELECT COUNT(*) FROM posts WHERE user_id = ?', [$official['id']])->fetchColumn() > 0) {
+        return 0;
+    }
+    $added = 0;
+    foreach (array_reverse($dogs) as $i => $d) {
+        $src = dirname(__DIR__) . '/starter/' . basename((string) $d['file']);
+        if (!is_file($src)) {
+            continue;
+        }
+        $rel = gmdate('Y/m') . '/' . bin2hex(random_bytes(16)) . '.jpg';
+        $abs = dirname(__DIR__) . '/uploads/' . $rel;
+        if (!is_dir(dirname($abs)) && !mkdir(dirname($abs), 0755, true) && !is_dir(dirname($abs))) {
+            if ($onlyIfNew) {
+                return $added;
+            }
+            fail(500, "We couldn't save the photos. Check that the uploads folder is writable.");
+        }
+        if (!copy($src, $abs)) {
+            if ($onlyIfNew) {
+                return $added;
+            }
+            fail(500, "We couldn't save the photos.");
+        }
+        $caption = trim(($d['caption'] ?? '') . (!empty($d['credit']) ? ' 📷 ' . $d['credit'] : ''));
+        q('INSERT INTO posts (user_id, image_path, dog_name, breed, caption, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+            [$official['id'], $rel, $d['dogName'], $d['breed'], mb_substr($caption, 0, 300), gmdate('Y-m-d H:i:s', time() - (count($dogs) - $i) * 60)]);
+        $added++;
+    }
+    return $added;
 }

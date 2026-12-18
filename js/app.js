@@ -1,12 +1,12 @@
 // js/app.js
 // DogPic single-page app. Routes live in the URL hash: #/, #/p/12, #/u/name, #/breed/Corgi …
-import { CONFIG } from "./config.js?v=8";
-import { createStore } from "./store.js?v=8";
-import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=8";
-import { $, esc, timeAgo, avatar, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=8";
-import { todayChallenge, challengeFor } from "./challenge.js?v=8";
-import { computeBadges } from "./badges.js?v=8";
-import { adSlot, initAds } from "./ads.js?v=8";
+import { CONFIG } from "./config.js?v=9";
+import { createStore } from "./store.js?v=9";
+import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=9";
+import { $, esc, timeAgo, avatar, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=9";
+import { todayChallenge, challengeFor } from "./challenge.js?v=9";
+import { computeBadges } from "./badges.js?v=9";
+import { adSlot, initAds } from "./ads.js?v=9";
 
 const PAGE_SIZE = 12;
 const view = $("#view");
