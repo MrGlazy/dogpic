@@ -14,7 +14,7 @@ $isPost = $method === 'POST';
 
 const USERNAME_RE = '/^[a-z0-9_]{3,20}$/';
 const OFFICIAL = 'dogpic';
-const GOOGLE_CLIENT_ID = ''; // from Google Cloud → Credentials → OAuth client ID (Web)
+const GOOGLE_CLIENT_ID = '977324025669-m8o7mbe7798fu76l8mvsanbm2q501bch.apps.googleusercontent.com'; // from Google Cloud → Credentials → OAuth client ID (Web)
 const RESERVED = ['admin', 'administrator', 'dogpic', 'support', 'moderator', 'mod', 'staff', 'official', 'help', 'root', 'system'];
 
 const POST_SELECT = 'SELECT p.*, u.username FROM posts p JOIN users u ON u.id = p.user_id';
