@@ -73,7 +73,7 @@ if (!$locked && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $errors[] = "The database name and user should both start with “{$prefix}”. Copy them exactly as hPanel shows them.";
         }
         if (!filter_var($v['mail_user'], FILTER_VALIDATE_EMAIL) || $v['mail_pass'] === '') {
-            $errors[] = 'Fill in the mailbox address (like hello@dogpic.net) and its password.';
+            $errors[] = 'Fill in the mailbox address (like contact@dogpic.net) and its password.';
         }
         if (!filter_var($v['admin_email'], FILTER_VALIDATE_EMAIL)) {
             $errors[] = 'Fill in your own email address (you will be the admin).';
@@ -199,7 +199,7 @@ if (!$locked && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
 
     <h2>Mailbox for verification codes</h2>
     <p class="muted small">From hPanel → E-mails. Login codes are sent from this address.</p>
-    <label>Mailbox address<input name="mail_user" type="email" value="<?= $h($v['mail_user']) ?>" required placeholder="hello@dogpic.net"></label>
+    <label>Mailbox address<input name="mail_user" type="email" value="<?= $h($v['mail_user']) ?>" required placeholder="contact@dogpic.net"></label>
     <label>Mailbox password<input name="mail_pass" type="password" required></label>
 
     <h2>You</h2>

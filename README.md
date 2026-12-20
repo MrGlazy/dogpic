@@ -39,7 +39,7 @@ You need a Hostinger **web hosting** plan (Premium, Business or similar) with do
 **Databases → Management:** create a new MySQL database and user. Write down the **database name**, **username** and **password**. You don't need to create any tables: DogPic creates them itself the first time it runs.
 
 ### 4. Email account for verification codes
-**Emails:** create a mailbox such as `hello@dogpic.net` and write down its password. DogPic sends verification and password-reset codes from it, and the About, Privacy and Terms pages tell people to contact you there.
+**Emails:** create a mailbox such as `contact@dogpic.net` and write down its password. DogPic sends verification and password-reset codes from it, and the About, Privacy and Terms pages tell people to contact you there.
 
 ### 5. Settings: open the setup page
 Open **https://dogpic.net/setup.php** and fill in:

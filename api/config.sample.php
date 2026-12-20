@@ -16,13 +16,13 @@ return [
     'db_pass' => 'PUT-YOUR-DATABASE-PASSWORD-HERE',
 
     // Login codes are sent from this mailbox.
-    // hPanel → Emails → create e.g. hello@dogpic.net, then use its address and password here.
+    // hPanel → Emails → create e.g. contact@dogpic.net, then use its address and password here.
     'smtp_host' => 'smtp.hostinger.com',
     'smtp_port' => 465,          // 465 = SSL (Hostinger's default). Use 587 for STARTTLS.
     'smtp_secure' => 'ssl',      // 'ssl' for 465, 'tls' for 587
-    'smtp_user' => 'hello@dogpic.net',
+    'smtp_user' => 'contact@dogpic.net',
     'smtp_pass' => 'PUT-YOUR-EMAIL-PASSWORD-HERE',
-    'mail_from' => 'hello@dogpic.net',
+    'mail_from' => 'contact@dogpic.net',
     'mail_from_name' => 'DogPic',
 
     // A long random string. Generate one at any password generator (40+ characters).

@@ -802,7 +802,7 @@ switch ("$method $route") {
 
 function contact_email(): string
 {
-    return (string) cfg('contact_email', cfg('mail_from', cfg('smtp_user', 'hello@dogpic.net')));
+    return (string) cfg('contact_email', cfg('mail_from', cfg('smtp_user', 'contact@dogpic.net')));
 }
 
 // Deletes an account and everything in it (posts, photos, likes, comments).

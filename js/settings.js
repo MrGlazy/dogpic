@@ -52,7 +52,7 @@ export async function renderSettingsPage(ctx) {
         ${me.isOfficial ? "" : `<button class="btn primary">Change username</button>`}
       </form>
       <label class="settings-static">Email<input value="${esc(me.email)}" disabled></label>
-      <p class="muted small">Need to change your email? Write to <a href="mailto:hello@dogpic.net">hello@dogpic.net</a>.</p>
+      <p class="muted small">Need to change your email? Write to <a href="mailto:contact@dogpic.net">contact@dogpic.net</a>.</p>
     </section>
 
     <section class="card settings-card">
