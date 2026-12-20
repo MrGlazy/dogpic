@@ -1,5 +1,7 @@
 Options -Indexes
 ErrorDocument 404 /404.html
+# The homepage is index.php (the app with the newest dogs already in the page)
+DirectoryIndex index.php index.html
 
 # Always use the secure https:// address, without "www." (one address per page is better for Google).
 RewriteEngine On
@@ -8,6 +10,10 @@ RewriteRule ^(.*)$ https://%1%{REQUEST_URI} [L,R=301]
 RewriteCond %{HTTPS} off
 RewriteRule ^(.*)$ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
+# Smaller copies of photos (400 or 800 px wide), made by thumb.php the first time they're asked for.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^uploads/t/(400|800)/([0-9]{4}/[0-9]{2}/[a-f0-9]{32}\.jpg)$ thumb.php?w=$1&p=$2 [L]
+
 # Pages Google can index: /dog/12-aston-golden-retriever, /breed/golden-retriever, /breeds, /sitemap.xml
 RewriteRule ^dog/([0-9]+)(-[a-z0-9-]*)?/?$ dog.php?id=$1 [L,QSA]
 RewriteRule ^breed/([a-z0-9-]+)/?$ breed.php?b=$1 [L,QSA]
@@ -15,6 +21,9 @@ RewriteRule ^breeds/?$ breed.php [L,QSA]
 RewriteRule ^sitemap\.xml$ sitemap.php [L]
 # Admin dashboard: the app itself, opened at its own address (the server checks you're an admin)
 RewriteRule ^adminaccess/1/?$ index.html [L]
+# /index.html and /index.php are the homepage: one address only
+RewriteCond %{THE_REQUEST} \s/index\.(html|php)[\s?]
+RewriteRule ^index\.(html|php)$ / [R=301,L]
 
 # Hostinger's Git deploy keeps a .git folder in public_html: never serve it.
 RedirectMatch 404 /\.git

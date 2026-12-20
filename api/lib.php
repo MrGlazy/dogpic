@@ -415,8 +415,11 @@ function post_out(array $r): array
 function delete_image(string $path): void
 {
     $file = dirname(__DIR__) . '/uploads/' . $path;
-    if (preg_match('#^\d{4}/\d{2}/[a-f0-9]{32}\.jpg$#', $path) && is_file($file)) {
+    if (preg_match('#^\d{4}/\d{2}/[a-f0-9]{32}\.jpg$#', $path)) {
         @unlink($file);
+        foreach ([400, 800] as $w) {
+            @unlink(dirname(__DIR__) . "/uploads/t/$w/$path"); // its smaller copies
+        }
     }
 }
 

@@ -1,6 +1,6 @@
 // js/notifications.js
 // The 🔔 page (#/notifications): who loved, commented on or mentioned you. Opening it marks everything as read.
-import { esc, avatar, timeAgo, toast } from "./utils.js?v=16";
+import { esc, avatar, timeAgo, toast, sized } from "./utils.js?v=18";
 
 const enc = encodeURIComponent;
 
@@ -82,6 +82,6 @@ function item(n) {
     <a href="${href}">
       ${avatar(n.username, 40, n.avatar)}
       <span class="notif-text">${text}<span class="muted small">${timeAgo(n.createdAt)}</span></span>
-      ${n.image ? `<img class="notif-thumb" src="${esc(n.image)}" alt="" loading="lazy">` : ""}
+      ${n.image ? `<img class="notif-thumb" src="${esc(sized(n.image, 400))}" alt="" loading="lazy">` : ""}
     </a></li>`;
 }

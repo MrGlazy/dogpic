@@ -41,7 +41,7 @@ p { margin: .4em 0; }
 .btn:hover { background: var(--brand-soft); }
 .btn:active { transform: scale(.97); }
 .btn:disabled { opacity: .6; cursor: wait; }
-.btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; }
+.btn.primary { background: var(--brand); border-color: var(--brand); color: #231004; font-weight: 600; }
 .btn.primary:hover { background: var(--brand-dark); }
 .btn.ghost { background: transparent; }
 .btn.danger { color: var(--danger); }
@@ -329,7 +329,7 @@ img.avatar { object-fit: cover; background: #eee; }
 /* Segmented tabs */
 .seg { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0; }
 .seg-btn { border: 1px solid var(--line, #e5ddd6); background: var(--card, #fff); color: inherit; border-radius: 999px; padding: 7px 14px; font: inherit; font-weight: 600; cursor: pointer; }
-.seg-btn[aria-selected="true"] { background: var(--brand, #ff7a45); border-color: var(--brand, #ff7a45); color: #fff; }
+.seg-btn[aria-selected="true"] { background: var(--brand, #ff7a45); border-color: var(--brand, #ff7a45); color: #231004; }
 
 /* Settings */
 .settings-head, .admin-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
@@ -399,3 +399,18 @@ dialog:has(.share-dlg) { width: min(440px, calc(100% - 32px)); }
 .share-dlg .dlg-actions { flex-wrap: wrap; }
 @media (max-height: 760px), (max-width: 480px) { .share-preview { min-height: 180px; } .share-preview img { max-height: 38vh; } }
 .hp { position: absolute !important; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+
+/* Guides */
+.guide h1 { line-height: 1.2; }
+.guide h2 { margin-top: 1.6em; }
+.guide h3 { margin: 1.3em 0 .3em; }
+.guide p, .guide li { line-height: 1.7; }
+.guide .ad-box { margin: 24px 0; }
+.guide-cta { margin-top: 32px; padding: 20px; border-radius: 16px; background: var(--brand-soft); }
+.guide-cta h2 { margin-top: 0; }
+.guide-list { list-style: none; padding: 0 !important; display: grid; gap: 14px; }
+.guide-list li { padding: 16px; border: 1px solid var(--line); border-radius: 16px; margin: 0 !important; }
+.guide-list a { font-size: 1.1rem; }
+.guide-list p { margin: 6px 0; }
+.ssr-intro h1 { margin-top: 0; }
+#view { min-height: 100vh; } /* keeps the footer from jumping while the page loads */
