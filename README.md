@@ -80,6 +80,11 @@ Error details go to the PHP error log (**Advanced → PHP Configuration**, or th
    - replace the contents of `ads.txt` with the line AdSense gives you
 3. In AdSense, go to **Privacy & messaging** and turn on the GDPR consent message (free). Google requires it for visitors in Europe and the UK.
 
+## If an update doesn't show up
+Hostinger normally copies each change from GitHub within a minute. If the site still looks old:
+1. hPanel → **Websites → dogpic.net → Advanced → GIT** → press **Deploy** and open the deployment log.
+2. If the log says a file "would be overwritten", delete only that file in **File Manager → public_html** (never `api/config.php` or `uploads/`) and press **Deploy** again.
+
 ## Backups
 Hostinger makes automatic backups (**Files → Backups**). Photos live in `public_html/uploads`, and everything else is in the database. Download a copy of both now and then.
 
@@ -89,6 +94,9 @@ Set `backend: "demo"` in `js/config.js`, then run `python3 -m http.server 8000` 
 ## Files
 ```
 index.html                 the app shell
+index.php                  serves the homepage with the newest dogs already in the page (for Google)
+thumb.php                  makes 400/800 px copies of photos in uploads/t/ the first time they're needed
+guides/                    original dog-photo articles
 css/styles.css             all styles
 js/config.js               front-end settings (AdSense, demo/live)
 js/app.js                  pages and interactions
@@ -104,5 +112,6 @@ share.php                  link previews for shared posts
 setup.php                  one-time setup page (locks itself once done)
 uploads/                   photos people post (kept on the server, not in GitHub)
 about/privacy/terms.html   pages AdSense requires
+contact.html               contact form (sends to the site's mailbox)
 docs/GROWTH.md             how to get daily users without paying for ads
 ```
