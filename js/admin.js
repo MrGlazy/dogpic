@@ -1,7 +1,7 @@
 // js/admin.js
 // Admin dashboard at dogpic.net/adminaccess/1: overview numbers, every user, photo and comment,
 // reports and tools. Only DogPic admins (the emails in api/config.php) get any data: the server checks every request.
-import { $, esc, avatar, toast, timeAgo } from "./utils.js?v=16";
+import { $, esc, avatar, toast, timeAgo, sized } from "./utils.js?v=18";
 
 const TABS = [
   ["overview", "📊 Overview"], ["users", "👥 Users"], ["photos", "📸 Photos"],
@@ -205,7 +205,7 @@ function photoCard(p, reload) {
   const card = document.createElement("section");
   card.className = "card admin-photo";
   card.innerHTML = `
-    <a ${open("p/" + enc(p.id))}><img src="/${esc(p.image)}" alt="" loading="lazy"></a>
+    <a ${open("p/" + enc(p.id))}><img src="/${esc(sized(p.image, 400))}" alt="" loading="lazy"></a>
     <div class="admin-info">
       <strong>${esc(p.dogName)}</strong> <span class="muted small">${esc(p.breed)}</span>
       <p class="small"><a ${open("u/" + enc(p.username))}>@${esc(p.username)}</a> · ${timeAgo(p.createdAt)}</p>
@@ -254,7 +254,7 @@ async function comments(body, t) {
       const row = document.createElement("section");
       row.className = "card admin-comment";
       row.innerHTML = `
-        <a ${open("p/" + enc(c.postId))}><img src="/${esc(c.image)}" alt="" loading="lazy"></a>
+        <a ${open("p/" + enc(c.postId))}><img src="/${esc(sized(c.image, 400))}" alt="" loading="lazy"></a>
         <div class="admin-info">
           <p>${esc(c.body)}</p>
           <p class="muted small"><a ${open("u/" + enc(c.username))}>@${esc(c.username)}</a> on ${esc(c.dogName)} · ${timeAgo(c.createdAt)}</p>
@@ -285,7 +285,7 @@ async function reports(body, t) {
     const row = document.createElement("section");
     row.className = "card admin-row";
     row.innerHTML = `
-      <a ${open("p/" + enc(p.id))}><img src="/${esc(p.image)}" alt="" loading="lazy"></a>
+      <a ${open("p/" + enc(p.id))}><img src="/${esc(sized(p.image, 400))}" alt="" loading="lazy"></a>
       <div class="admin-info">
         <strong>${esc(p.dogName)}</strong> <span class="muted">${esc(p.breed)} · @${esc(p.username)} · ${timeAgo(p.createdAt)}</span>
         ${p.caption ? `<p class="caption">${esc(p.caption)}</p>` : ""}

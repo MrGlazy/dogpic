@@ -93,7 +93,7 @@ page_head($title, $desc, $path, $img, $ld);
       <a class="user" href="/#/u/<?= h(rawurlencode($p['username'])) ?>"><span>@<?= h($p['username']) ?></span><?= $p['username'] === 'dogpic' ? ' <span class="official">✓ Official</span>' : '' ?></a>
       <time datetime="<?= h(iso_date($p['created_at'])) ?>"><?= h(nice_date($p['created_at'])) ?></time>
     </header>
-    <div class="post-img"><img src="/uploads/<?= h($p['image_path']) ?>" alt="<?= h("$name, a $breed") ?>" width="<?= (int) $w ?>" height="<?= (int) $hgt ?>"></div>
+    <div class="post-img"><img src="/uploads/t/800/<?= h($p['image_path']) ?>" srcset="/uploads/t/400/<?= h($p['image_path']) ?> 400w, /uploads/t/800/<?= h($p['image_path']) ?> 800w, /uploads/<?= h($p['image_path']) ?> 1600w" sizes="(max-width: 720px) 100vw, 640px" fetchpriority="high" alt="<?= h("$name, a $breed") ?>" width="<?= (int) $w ?>" height="<?= (int) $hgt ?>"></div>
     <div class="post-body">
       <h1 class="seo-title"><?= h($name) ?> <span class="muted">the <a href="<?= h(breed_path($breed)) ?>"><?= h($breed) ?></a></span></h1>
       <?php if ($caption !== ''): ?><p class="caption"><?= h($caption) ?></p><?php endif; ?>

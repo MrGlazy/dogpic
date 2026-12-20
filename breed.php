@@ -46,7 +46,7 @@ if ($slug === '') {
   <div class="grid seo-grid seo-breeds">
     <?php foreach ($rows as $r): ?>
     <a class="thumb" href="<?= h(breed_path($r['breed'])) ?>">
-      <img src="/uploads/<?= h($covers[(int) $r['latest']] ?? '') ?>" alt="<?= h($r['breed']) ?> photo" loading="lazy" width="300" height="300">
+      <img src="/uploads/t/400/<?= h($covers[(int) $r['latest']] ?? '') ?>" alt="<?= h($r['breed']) ?> photo" loading="lazy" width="300" height="300">
       <span><?= h($r['breed']) ?> · <?= (int) $r['n'] ?></span>
     </a>
     <?php endforeach; ?>

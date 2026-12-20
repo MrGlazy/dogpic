@@ -22,6 +22,10 @@ export function utcDayStart(offsetDays = 0) {
   return d.toISOString();
 }
 
+// A smaller copy of an uploaded photo (400 or 800 px wide); other images are returned unchanged.
+export const sized = (src, w) => /^\/?uploads\/\d{4}\/\d{2}\/[a-f0-9]{32}\.jpg$/.test(String(src))
+  ? String(src).replace(/^(\/?)uploads\//, `$1uploads/t/${w}/`) : src;
+
 export function avatar(name, size = 32, photo = null) {
   if (photo) return `<img class="avatar" src="${esc(photo)}" alt="" style="--s:${size}px" width="${size}" height="${size}" loading="lazy">`;
   const n = String(name || "?");

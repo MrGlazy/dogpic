@@ -1,12 +1,12 @@
 // js/app.js
 // DogPic single-page app. Routes live in the URL hash: #/, #/p/12, #/u/name, #/breed/Corgi …
-import { CONFIG } from "./config.js?v=16";
-import { createStore } from "./store.js?v=16";
-import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=16";
-import { $, esc, timeAgo, avatar, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=16";
-import { todayChallenge, challengeFor } from "./challenge.js?v=16";
-import { computeBadges } from "./badges.js?v=16";
-import { adSlot, initAds } from "./ads.js?v=16";
+import { CONFIG } from "./config.js?v=18";
+import { createStore } from "./store.js?v=18";
+import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=18";
+import { $, esc, timeAgo, avatar, sized, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=18";
+import { todayChallenge, challengeFor } from "./challenge.js?v=18";
+import { computeBadges } from "./badges.js?v=18";
+import { adSlot, initAds } from "./ads.js?v=18";
 
 const PAGE_SIZE = 12;
 const view = $("#view");
@@ -211,7 +211,7 @@ async function renderSidebar() {
     </section>
     <div id="sideAd"></div>
     <footer class="side-foot">
-      <a href="/breeds">Breeds</a> · <a href="about.html">About</a> · <a href="contact.html">Contact</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a>
+      <a href="/breeds">Breeds</a> · <a href="/guides/">Guides</a> · <a href="about.html">About</a> · <a href="contact.html">Contact</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a>
       <p>© ${new Date().getFullYear()} DogPic.net</p>
     </footer>`;
   syncSideAd();
@@ -219,7 +219,7 @@ async function renderSidebar() {
     const dog = await dogOfTheDay();
     $("#dotd").innerHTML = dog
       ? `<a href="#/p/${enc(dog.id)}" class="dotd">
-          <img src="${esc(dog.image)}" alt="${esc(dog.dogName)}, a ${esc(dog.breed)}">
+          <img src="${esc(sized(dog.image, 400))}" alt="${esc(dog.dogName)}, a ${esc(dog.breed)}">
           <strong>${esc(dog.dogName)}</strong>
           <span class="muted">${esc(dog.breed)} · ❤️ ${dog.likes} · @${esc(dog.username)}</span></a>`
       : `<p class="muted">No pups yet. Yours could be the first!</p>`;
@@ -245,7 +245,9 @@ const officialTag = name => name === "dogpic" ? ` <span class="official" title="
 function postCard(p, liked, { big = false } = {}) {
   const a = document.createElement("article");
   a.className = "card post" + (big ? " big" : "");
-  const img = `<img src="${esc(p.image)}" alt="${esc(p.dogName)}, a ${esc(p.breed)}" loading="lazy">`;
+  const srcset = sized(p.image, 800) !== p.image
+    ? ` srcset="${esc(sized(p.image, 400))} 400w, ${esc(sized(p.image, 800))} 800w, ${esc(p.image)} 1600w" sizes="(max-width: 720px) 100vw, 640px"` : "";
+  const img = `<img src="${esc(sized(p.image, 800))}"${srcset} alt="${esc(p.dogName)}, a ${esc(p.breed)}" loading="lazy">`;
   const ch = p.challengeDate ? challengeFor(p.challengeDate) : null;
   a.innerHTML = `
     <header class="post-head">
@@ -302,7 +304,7 @@ function setLike(btn, on, n) {
 // Share opens the "share picture" maker (story/post image) with a copy-link button.
 async function share(p, heading) {
   try {
-    const { openShareDialog } = await import("./sharecard.js?v=16");
+    const { openShareDialog } = await import("./sharecard.js?v=18");
     await openShareDialog(p, { url: postUrl(p.id), heading });
   } catch {
     const url = postUrl(p.id);
@@ -357,7 +359,7 @@ async function postMenu(p, card) {
 
 function thumbGrid(posts) {
   return posts.map(p => `<a class="thumb" href="#/p/${enc(p.id)}">
-    <img src="${esc(p.image)}" alt="${esc(p.dogName)}, a ${esc(p.breed)}" loading="lazy">
+    <img src="${esc(sized(p.image, 400))}" alt="${esc(p.dogName)}, a ${esc(p.breed)}" loading="lazy">
     <span>❤️ ${p.likes}</span></a>`).join("");
 }
 
@@ -974,12 +976,12 @@ function pageContext() {
 }
 
 async function renderSettings() {
-  const { renderSettingsPage } = await import("./settings.js?v=16");
+  const { renderSettingsPage } = await import("./settings.js?v=18");
   return renderSettingsPage(pageContext());
 }
 
 async function renderNotifications() {
-  const { renderNotificationsPage } = await import("./notifications.js?v=16");
+  const { renderNotificationsPage } = await import("./notifications.js?v=18");
   return renderNotificationsPage({ ...pageContext(), showUnread });
 }
 
@@ -988,7 +990,7 @@ async function renderAdmin() {
   if (!document.querySelector('meta[name="robots"][content^="noindex"]')) {
     document.head.insertAdjacentHTML("beforeend", '<meta name="robots" content="noindex, nofollow">');
   }
-  const { renderAdminPage } = await import("./admin.js?v=16");
+  const { renderAdminPage } = await import("./admin.js?v=18");
   return renderAdminPage(pageContext());
 }
 
@@ -1046,7 +1048,7 @@ async function renderLeaderboard() {
     ${posts.length ? "" : `<section class="card center"><p>No posts this week yet. Get in early!</p><a class="btn primary" href="#/new">Share a pic</a></section>`}
     <ol class="card rank-list">${posts.slice(0, 10).map((p, i) => `
       <li><span class="rank">${medal(i)}</span>
-        <a href="#/p/${enc(p.id)}" class="rank-main"><img src="${esc(p.image)}" alt="" loading="lazy">
+        <a href="#/p/${enc(p.id)}" class="rank-main"><img src="${esc(sized(p.image, 400))}" alt="" loading="lazy">
           <span><strong>${esc(p.dogName)}</strong><span class="muted small">${esc(p.breed)} · @${esc(p.username)}</span></span></a>
         <span class="rank-score">❤️ ${p.likes}</span></li>`).join("")}</ol>
     <div class="two-col">

@@ -92,7 +92,7 @@ function page_head(string $title, string $desc, ?string $canonical, ?string $ima
 <script type="application/ld+json"><?= json_encode($ld, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
 <?php endforeach; ?>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=<?= ADSENSE_CLIENT ?>" crossorigin="anonymous"></script>
-<link rel="stylesheet" href="/css/styles.css?v=16">
+<link rel="stylesheet" href="/css/styles.css?v=18">
 </head>
 <body class="seo-page">
 <header class="topbar">
@@ -103,6 +103,7 @@ function page_head(string $title, string $desc, ?string $canonical, ?string $ima
       <a href="/breeds">Breeds</a>
       <a href="/#/challenge">Challenge</a>
       <a href="/#/top">Top dogs</a>
+      <a href="/guides/">Guides</a>
     </nav>
     <a class="btn primary small seo-cta" href="/#/new">＋ Post your dog</a>
   </div>
@@ -114,7 +115,7 @@ function page_foot(): void
 {
     ?>
 <footer class="seo-foot">
-  <p><a href="/">DogPic</a> · <a href="/breeds">Dog breeds</a> · <a href="/about.html">About</a> · <a href="/contact.html">Contact</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></p>
+  <p><a href="/">DogPic</a> · <a href="/breeds">Dog breeds</a> · <a href="/guides/">Guides</a> · <a href="/about.html">About</a> · <a href="/contact.html">Contact</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></p>
   <p class="muted small">© <?= gmdate('Y') ?> DogPic.net · A free community for sharing dog photos.</p>
 </footer>
 </body>
@@ -127,7 +128,7 @@ function dog_grid(array $posts): string
 {
     $out = '<div class="grid seo-grid">';
     foreach ($posts as $p) {
-        $out .= '<a class="thumb" href="' . h(dog_path($p)) . '"><img src="/uploads/' . h($p['image_path']) . '" alt="'
+        $out .= '<a class="thumb" href="' . h(dog_path($p)) . '"><img src="/uploads/t/400/' . h($p['image_path']) . '" alt="'
             . h($p['dog_name'] . ', a ' . $p['breed']) . '" loading="lazy" width="300" height="300"><span>' . h($p['dog_name']) . '</span></a>';
     }
     return $out . '</div>';
