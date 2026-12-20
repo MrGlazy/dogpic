@@ -476,7 +476,7 @@ function save_upload(array $file, bool $square = false, int $max = 1600): string
 
 function send_mail(string $to, string $subject, string $text, string $html, array $extraHeaders = []): void
 {
-    $from = (string) cfg('mail_from', cfg('smtp_user', 'hello@dogpic.net'));
+    $from = (string) cfg('mail_from', cfg('smtp_user', 'contact@dogpic.net'));
     $fromName = (string) cfg('mail_from_name', 'DogPic');
     $boundary = 'dp' . bin2hex(random_bytes(12));
     $domain = substr(strrchr($from, '@') ?: '@dogpic.net', 1);
