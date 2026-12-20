@@ -32,5 +32,6 @@ foreach ($posts as $p) {
     $img = "<image:image><image:loc>{$x($site . '/uploads/' . $p['image_path'])}</image:loc></image:image>";
     $url(dog_path($p), gmdate('Y-m-d', strtotime($p['created_at'] . ' UTC')), $img);
 }
-$url('/about.html', '2026-12-18');
+$url('/about.html', '2026-12-20');
+$url('/contact.html', '2026-12-20');
 echo "</urlset>\n";

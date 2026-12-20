@@ -1,7 +1,7 @@
 // js/settings.js
 // "Settings" page (#/settings): profile photo, name, bio, username, password, your photos and likes,
 // devices, data download and account deletion. Loaded by app.js only when the page is opened.
-import { $, esc, avatar, toast, resizeImage } from "./utils.js?v=15";
+import { $, esc, avatar, toast, resizeImage } from "./utils.js?v=16";
 
 export async function renderSettingsPage(ctx) {
   const { view, store, loading } = ctx;

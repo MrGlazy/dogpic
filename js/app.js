@@ -1,12 +1,12 @@
 // js/app.js
 // DogPic single-page app. Routes live in the URL hash: #/, #/p/12, #/u/name, #/breed/Corgi …
-import { CONFIG } from "./config.js?v=15";
-import { createStore } from "./store.js?v=15";
-import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=15";
-import { $, esc, timeAgo, avatar, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=15";
-import { todayChallenge, challengeFor } from "./challenge.js?v=15";
-import { computeBadges } from "./badges.js?v=15";
-import { adSlot, initAds } from "./ads.js?v=15";
+import { CONFIG } from "./config.js?v=16";
+import { createStore } from "./store.js?v=16";
+import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=16";
+import { $, esc, timeAgo, avatar, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=16";
+import { todayChallenge, challengeFor } from "./challenge.js?v=16";
+import { computeBadges } from "./badges.js?v=16";
+import { adSlot, initAds } from "./ads.js?v=16";
 
 const PAGE_SIZE = 12;
 const view = $("#view");
@@ -108,6 +108,7 @@ async function route() {
     view.innerHTML = errorBox(e.message || "Something went wrong.");
   } finally {
     trackView();
+    syncSideAd();
     if (page !== "notifications") refreshUnread();
   }
 }
@@ -159,6 +160,18 @@ async function refreshUnread(force = false) {
   try { showUnread(await store.unreadCount()); } catch { /* offline: try again later */ }
 }
 
+// AdSense rule: no ads on screens without real content (log in, settings, admin…).
+// The sidebar ad is only added on pages that show dogs, and removed elsewhere.
+const AD_PAGES = new Set(["", "breed", "search", "p", "u", "challenge", "top"]);
+function syncSideAd() {
+  const box = $("#sideAd");
+  if (!box) return;
+  const page = location.hash.replace(/^#\/?/, "").split("/")[0];
+  const wanted = !onAdminPath() && AD_PAGES.has(page);
+  if (wanted && !box.firstChild) box.append(adSlot("sidebar"));
+  if (!wanted && box.firstChild) box.replaceChildren();
+}
+
 function needLogin() {
   sessionStorage.setItem("dp_after", location.hash || "#/");
   toast("Log in or create a free account first 🐶");
@@ -198,10 +211,10 @@ async function renderSidebar() {
     </section>
     <div id="sideAd"></div>
     <footer class="side-foot">
-      <a href="/breeds">Breeds</a> · <a href="about.html">About</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a>
+      <a href="/breeds">Breeds</a> · <a href="about.html">About</a> · <a href="contact.html">Contact</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a>
       <p>© ${new Date().getFullYear()} DogPic.net</p>
     </footer>`;
-  $("#sideAd").append(adSlot("sidebar"));
+  syncSideAd();
   try {
     const dog = await dogOfTheDay();
     $("#dotd").innerHTML = dog
@@ -289,7 +302,7 @@ function setLike(btn, on, n) {
 // Share opens the "share picture" maker (story/post image) with a copy-link button.
 async function share(p, heading) {
   try {
-    const { openShareDialog } = await import("./sharecard.js?v=15");
+    const { openShareDialog } = await import("./sharecard.js?v=16");
     await openShareDialog(p, { url: postUrl(p.id), heading });
   } catch {
     const url = postUrl(p.id);
@@ -961,12 +974,12 @@ function pageContext() {
 }
 
 async function renderSettings() {
-  const { renderSettingsPage } = await import("./settings.js?v=15");
+  const { renderSettingsPage } = await import("./settings.js?v=16");
   return renderSettingsPage(pageContext());
 }
 
 async function renderNotifications() {
-  const { renderNotificationsPage } = await import("./notifications.js?v=15");
+  const { renderNotificationsPage } = await import("./notifications.js?v=16");
   return renderNotificationsPage({ ...pageContext(), showUnread });
 }
 
@@ -975,7 +988,7 @@ async function renderAdmin() {
   if (!document.querySelector('meta[name="robots"][content^="noindex"]')) {
     document.head.insertAdjacentHTML("beforeend", '<meta name="robots" content="noindex, nofollow">');
   }
-  const { renderAdminPage } = await import("./admin.js?v=15");
+  const { renderAdminPage } = await import("./admin.js?v=16");
   return renderAdminPage(pageContext());
 }
 
