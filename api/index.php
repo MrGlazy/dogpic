@@ -204,6 +204,45 @@ switch ("$method $route") {
 
     // ---------- Settings (your own account) ----------
 
+    // ---------- Contact page ----------
+
+    // The site's own mailbox (the one it sends sign-up codes from), shown on the contact page.
+    case 'GET contact-info':
+        json_out(['email' => contact_email()]);
+
+    case 'POST contact':
+        $b = body();
+        if (trim((string) ($b['website'] ?? '')) !== '') {
+            json_out(['ok' => true]); // filled-in hidden field: a spam bot
+        }
+        $name = text_in($b, 'name', 80, 'Name', false);
+        $from = strtolower(text_in($b, 'email', 190, 'Email'));
+        if (!filter_var($from, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n<>]/', $from)) {
+            fail(400, 'Please enter a valid email address so we can reply.');
+        }
+        $topic = text_in($b, 'topic', 40, 'Subject', false) ?: 'Question';
+        $msg = text_in($b, 'message', 3000, 'Message');
+        if (mb_strlen($msg) < 10) {
+            fail(400, 'Please write a little more so we can help.');
+        }
+        rate_limit('contact-ip:' . client_ip(), 5, 3600, "You've sent several messages already. Please try again later.");
+        rate_limit('contact-all', 100, 86400, 'Please email us directly instead.');
+        $u = current_user();
+        $who = ($name !== '' ? $name : 'Someone') . " <$from>" . ($u && $u['username'] ? " (@{$u['username']})" : '');
+        $text = "New message from the DogPic contact page\n\nFrom: $who\nSubject: $topic\n\n$msg\n\n(Reply to this email to answer them.)";
+        $h = fn ($s) => nl2br(htmlspecialchars($s, ENT_QUOTES, 'UTF-8'));
+        $html = '<div style="font-family:Arial,sans-serif;max-width:560px;padding:16px;color:#2b2118"><h2>📬 DogPic contact form</h2>'
+            . '<p><strong>From:</strong> ' . $h($who) . '<br><strong>Subject:</strong> ' . $h($topic) . '</p>'
+            . '<p style="background:#fff3e8;border-radius:10px;padding:14px">' . $h($msg) . '</p>'
+            . '<p style="color:#7a6a5c;font-size:13px">Reply to this email to answer them.</p></div>';
+        try {
+            send_mail(contact_email(), "DogPic contact: $topic", $text, $html, ['Reply-To: ' . $from]);
+        } catch (Throwable $e) {
+            error_log('DogPic contact: ' . $e->getMessage());
+            fail(502, "We couldn't send your message right now. Please email us directly.");
+        }
+        json_out(['ok' => true]);
+
     case 'GET me':
         $u = require_user();
         $row = q('SELECT * FROM users WHERE id = ?', [$u['id']])->fetch();
@@ -759,6 +798,11 @@ switch ("$method $route") {
 
     default:
         fail(404, 'Not found.');
+}
+
+function contact_email(): string
+{
+    return (string) cfg('contact_email', cfg('mail_from', cfg('smtp_user', 'hello@dogpic.net')));
 }
 
 // Deletes an account and everything in it (posts, photos, likes, comments).

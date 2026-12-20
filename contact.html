@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<!-- Google tag (Google Analytics via Tag Manager) -->
+<script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WNDMWLDX"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact us · DogPic</title>
+<meta name="description" content="Contact DogPic: questions, feedback, a photo you want removed, or a problem with your account. Email us or use the contact form.">
+<link rel="canonical" href="https://dogpic.net/contact.html">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/styles.css?v=16">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"ContactPage","name":"Contact DogPic","url":"https://dogpic.net/contact.html","mainEntity":{"@type":"Organization","name":"DogPic","url":"https://dogpic.net/"}}</script>
+</head>
+<body>
+<header class="topbar"><div class="topbar-in"><a class="logo" href="./"><img src="favicon.svg" alt="" width="30" height="30"> DogPic</a></div></header>
+<main class="card doc">
+<h1>Contact us</h1>
+<p>We're happy to hear from you! Write to <a class="contact-email" href="mailto:hello@dogpic.net"><strong>hello@dogpic.net</strong></a> or use the form below. We usually reply within a few days.</p>
+<h2>What can we help with?</h2>
+<ul>
+<li><strong>A photo that shouldn't be here:</strong> tap <strong>⋯ → Report</strong> on the photo, or send us its link. We remove photos that break our <a href="terms.html">terms</a>.</li>
+<li><strong>Your account:</strong> you can change your profile, password and emails, download your data or delete your account in <strong>Settings</strong>. If you're stuck, tell us.</li>
+<li><strong>Privacy questions:</strong> see our <a href="privacy.html">privacy policy</a> or write to us.</li>
+<li><strong>Ideas, feedback, partnerships or press:</strong> we'd love to hear them.</li>
+</ul>
+<h2>Send us a message</h2>
+<form id="contactForm" class="settings-form">
+  <label>Your name<input name="name" maxlength="80" autocomplete="name"></label>
+  <label>Your email <span class="muted small">(so we can reply)</span><input name="email" type="email" required maxlength="190" autocomplete="email"></label>
+  <label>Subject
+    <select name="topic">
+      <option>Question</option><option>Report a photo or user</option><option>My account</option>
+      <option>Privacy</option><option>Feedback or idea</option><option>Partnership or press</option>
+    </select></label>
+  <label>Message<textarea name="message" required minlength="10" maxlength="3000" rows="6"></textarea></label>
+  <label class="hp" aria-hidden="true">Leave this empty<input name="website" tabindex="-1" autocomplete="off"></label>
+  <button class="btn primary">Send message</button>
+  <p id="contactStatus" role="status" class="muted"></p>
+</form>
+<p><a class="btn" href="./">← Back to the dogs</a></p>
+</main>
+<footer class="site-foot" style="padding-bottom:30px"><a href="about.html">About</a> · <a href="contact.html">Contact</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a></footer>
+<script>
+// Show the site's own mailbox (set up in Hostinger) as the contact address.
+fetch("api/index.php?r=contact-info").then(r => r.json()).then(({ email }) => {
+  if (!email) return;
+  document.querySelectorAll(".contact-email").forEach(a => { a.href = "mailto:" + email; a.innerHTML = "<strong></strong>"; a.firstChild.textContent = email; });
+}).catch(() => {});
+document.getElementById("contactForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target, btn = f.querySelector("button"), status = document.getElementById("contactStatus");
+  btn.disabled = true; btn.textContent = "Sending…"; status.textContent = "";
+  try {
+    const res = await fetch("api/index.php?r=contact", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(Object.fromEntries(new FormData(f))),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || "Something went wrong. Please email us instead.");
+    f.reset();
+    status.textContent = "Thanks! Your message has been sent. We'll reply by email. 🐾";
+    btn.textContent = "Sent ✓";
+  } catch (err) {
+    status.textContent = err.message;
+    btn.disabled = false; btn.textContent = "Send message";
+  }
+});
+</script>
+</body>
+</html>
