@@ -1,7 +1,7 @@
 // js/store-api.js
 // LIVE backend: talks to the PHP API in /api on your Hostinger server.
-import { computeStats } from "./badges.js?v=18";
-import { cleanUsername, checkPostInput } from "./store.js?v=18";
+import { computeStats } from "./badges.js?v=19";
+import { cleanUsername, checkPostInput } from "./store.js?v=19";
 
 const TOKEN_KEY = "dp_token";
 
@@ -48,9 +48,10 @@ export function createApiStore(cfg) {
     googleClientId: "",
 
     async init() {
-      const { user, googleClientId, unread } = await call("session");
+      const { user, googleClientId, unread, money } = await call("session");
       session = user;
       this.googleClientId = googleClientId || "";
+      this.money = money || {};
       this.unread = unread || 0;
       if (!user && token()) localStorage.removeItem(TOKEN_KEY);
     },
@@ -107,8 +108,8 @@ export function createApiStore(cfg) {
       session = null;
     },
 
-    async listPosts({ breed, q, sort = "new", limit = 12, offset = 0, userId, challengeDate, since, until } = {}) {
-      const { posts } = await call("posts", { params: { breed, q, sort, limit, offset, userId, challengeDate, since, until } });
+    async listPosts({ breed, q, sort = "new", limit = 12, offset = 0, userId, challengeDate, contestId, following, since, until } = {}) {
+      const { posts } = await call("posts", { params: { breed, q, sort, limit, offset, userId, challengeDate, contestId, following: following ? 1 : "", since, until } });
       return posts;
     },
 
@@ -117,7 +118,7 @@ export function createApiStore(cfg) {
       return (await call("post", { params: { id } })).post;
     },
 
-    async createPost({ blob, dogName, breed, caption, challengeDate }) {
+    async createPost({ blob, dogName, breed, caption, challengeDate, contestId }) {
       checkPostInput({ dogName, breed, caption });
       const form = new FormData();
       form.append("photo", blob, "photo.jpg");
@@ -125,6 +126,7 @@ export function createApiStore(cfg) {
       form.append("breed", breed);
       form.append("caption", caption);
       if (challengeDate) form.append("challenge", "1");
+      if (contestId) form.append("contestId", contestId);
       return (await call("posts", { form })).post;
     },
 
@@ -152,8 +154,28 @@ export function createApiStore(cfg) {
     async getProfile(username) {
       const { profile } = await call("profile", { params: { username } });
       if (!profile) return null;
-      return { user: profile.user, stats: computeStats(profile.posts, profile.commentCount) };
+      return {
+        user: profile.user, stats: computeStats(profile.posts, profile.commentCount),
+        followers: profile.followers || 0, following: profile.following || 0, isFollowing: !!profile.isFollowing,
+      };
     },
+
+    // ---------- Following ----------
+    async follow(userId, on) { return (await call("follow", { json: { userId, follow: !!on } })).followers; },
+    async listFollows(username, type) { return (await call("follows", { params: { username, type } })).users; },
+
+    // ---------- Contests ----------
+    async listContests() { return (await call("contests")).contests; },
+    async getContest(id) {
+      if (!/^\d+$/.test(String(id))) return null;
+      return (await call("contest", { params: { id } })).contest;
+    },
+
+    // ---------- DogPic Plus ----------
+    money: {},
+    async plusInfo() { return (await call("plus")).plus; },
+    async plusCheckout() { return (await call("plus/checkout", { json: {} })).url; },
+    async plusPortal() { return (await call("plus/portal", { json: {} })).url; },
 
     async report(postId, reason) { await call("report", { json: { postId, reason } }); },
 
@@ -196,5 +218,10 @@ export function createApiStore(cfg) {
     async adminReports() { return (await call("admin/reports")).posts; },
     async adminAction(id, action) { await call("admin/post", { json: { id, action } }); },
     async adminStarter() { return (await call("admin/starter", { json: {} })).added; },
+    async adminMoney() { return (await call("admin/money")).money; },
+    async adminSaveMoney(settings) { await call("admin/money", { json: settings }); },
+    async adminPlus(id, months) { await call("admin/plus", { json: { id, months } }); },
+    async adminSaveContest(c) { return (await call("admin/contest", { json: c })).contest; },
+    async adminDeleteContest(id) { await call("admin/contest/delete", { json: { id } }); },
   };
 }

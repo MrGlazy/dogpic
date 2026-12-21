@@ -33,4 +33,14 @@ return [
 
     // A post is hidden automatically once this many different people report it.
     'auto_hide_reports' => 3,
+
+    // DogPic Plus (optional): a monthly supporter subscription paid through Stripe.
+    // Leave these empty and the Plus page just says "coming soon". All three come from dashboard.stripe.com:
+    //  - Developers → API keys → Secret key (starts sk_live_, or sk_test_ to try it out first)
+    //  - Product catalogue → add "DogPic Plus" with a monthly price → copy its Price ID (starts price_)
+    //  - Developers → Webhooks → add endpoint https://dogpic.net/api/index.php?r=stripe/webhook with the events
+    //    checkout.session.completed, customer.subscription.updated, customer.subscription.deleted → Signing secret (starts whsec_)
+    'stripe_secret_key' => '',
+    'stripe_price_id' => '',
+    'stripe_webhook_secret' => '',
 ];

@@ -35,6 +35,7 @@ foreach ($posts as $p) {
 $url('/about.html', '2026-12-20');
 $url('/contact.html', '2026-12-20');
 $url('/guides/', '2026-12-20');
+$url('/shop', '2026-12-21');
 foreach (['dog-photo-tips', 'dog-photo-ideas', 'share-pet-photos-safely'] as $g) {
     $url("/guides/$g.html", '2026-12-20');
 }

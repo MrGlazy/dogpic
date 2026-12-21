@@ -92,7 +92,7 @@ function page_head(string $title, string $desc, ?string $canonical, ?string $ima
 <script type="application/ld+json"><?= json_encode($ld, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
 <?php endforeach; ?>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=<?= ADSENSE_CLIENT ?>" crossorigin="anonymous"></script>
-<link rel="stylesheet" href="/css/styles.css?v=18">
+<link rel="stylesheet" href="/css/styles.css?v=19">
 </head>
 <body class="seo-page">
 <header class="topbar">
@@ -115,7 +115,7 @@ function page_foot(): void
 {
     ?>
 <footer class="seo-foot">
-  <p><a href="/">DogPic</a> · <a href="/breeds">Dog breeds</a> · <a href="/guides/">Guides</a> · <a href="/about.html">About</a> · <a href="/contact.html">Contact</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></p>
+  <p><a href="/">DogPic</a> · <a href="/breeds">Dog breeds</a> · <a href="/guides/">Guides</a> · <a href="/shop">Shop</a> · <a href="/about.html">About</a> · <a href="/contact.html">Contact</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></p>
   <p class="muted small">© <?= gmdate('Y') ?> DogPic.net · A free community for sharing dog photos.</p>
 </footer>
 </body>

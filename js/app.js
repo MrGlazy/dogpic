@@ -1,12 +1,12 @@
 // js/app.js
 // DogPic single-page app. Routes live in the URL hash: #/, #/p/12, #/u/name, #/breed/Corgi …
-import { CONFIG } from "./config.js?v=18";
-import { createStore } from "./store.js?v=18";
-import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=18";
-import { $, esc, timeAgo, avatar, sized, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=18";
-import { todayChallenge, challengeFor } from "./challenge.js?v=18";
-import { computeBadges } from "./badges.js?v=18";
-import { adSlot, initAds } from "./ads.js?v=18";
+import { CONFIG } from "./config.js?v=19";
+import { createStore } from "./store.js?v=19";
+import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=19";
+import { $, esc, timeAgo, avatar, sized, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=19";
+import { todayChallenge, challengeFor } from "./challenge.js?v=19";
+import { computeBadges } from "./badges.js?v=19";
+import { adSlot, initAds, setAdFree } from "./ads.js?v=19";
 
 const PAGE_SIZE = 12;
 const view = $("#view");
@@ -47,6 +47,7 @@ async function boot() {
     store = await createStore();
     await store.init();
     me = await store.getSession();
+    setAdFree(me?.plus);
     lastUnreadCheck = Date.now(); // the session already told us the unread count
   } catch (e) {
     console.error(e);
@@ -72,7 +73,8 @@ async function boot() {
 }
 
 async function route() {
-  const [page = "", arg = ""] = location.hash.replace(/^#\/?/, "").split("/").map(s => {
+  const [path, query = ""] = location.hash.replace(/^#\/?/, "").split("?");
+  const [page = "", arg = ""] = path.split("/").map(s => {
     try { return decodeURIComponent(s); } catch { return s; }
   });
   feedObserver?.disconnect();
@@ -92,7 +94,7 @@ async function route() {
       case "search": return await renderFeed({ q: arg });
       case "p": return await renderPost(arg);
       case "u": return await renderProfile(arg);
-      case "new": return renderUpload();
+      case "new": return renderUpload(arg);
       case "challenge": return await renderChallenge();
       case "top": return await renderLeaderboard();
       case "login": return renderLogin();
@@ -101,6 +103,10 @@ async function route() {
       case "admin": location.href = ADMIN_PATH; return;
       case "settings": return await renderSettings();
       case "notifications": return await renderNotifications();
+      case "plus": return await extrasPage("renderPlusPage", new URLSearchParams(query));
+      case "contests": return await extrasPage("renderContestsPage");
+      case "contest": return await extrasPage("renderContestPage", arg);
+      case "poster": return await extrasPage("renderPosterPage", arg);
       default: return await renderFeed({});
     }
   } catch (e) {
@@ -123,7 +129,7 @@ function trackView() {
 }
 
 function setActiveNav(page) {
-  const key = { "": "feed", breed: "feed", search: "feed", new: "new", challenge: "challenge", top: "top", login: "me", signup: "me", forgot: "me", u: "me", settings: "me", notifications: "me" }[page];
+  const key = { "": "feed", breed: "feed", search: "feed", new: "new", challenge: "challenge", contests: "challenge", contest: "challenge", top: "top", login: "me", signup: "me", forgot: "me", u: "me", settings: "me", notifications: "me", plus: "me" }[page];
   document.querySelectorAll("[data-nav]").forEach(a => {
     if (a.dataset.nav === key) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
@@ -162,7 +168,7 @@ async function refreshUnread(force = false) {
 
 // AdSense rule: no ads on screens without real content (log in, settings, admin…).
 // The sidebar ad is only added on pages that show dogs, and removed elsewhere.
-const AD_PAGES = new Set(["", "breed", "search", "p", "u", "challenge", "top"]);
+const AD_PAGES = new Set(["", "breed", "search", "p", "u", "challenge", "top", "contests", "contest"]);
 function syncSideAd() {
   const box = $("#sideAd");
   if (!box) return;
@@ -209,12 +215,22 @@ async function renderSidebar() {
       <p class="muted">${esc(c.hint)} The most-liked entry is crowned tomorrow.</p>
       <a class="btn primary block" href="#/new">Enter the challenge</a>
     </section>
+    <div id="sideContest"></div>
+    <section class="card side-card support-card">
+      <h2>💛 Support DogPic</h2>
+      <p class="muted">DogPic is free. Supporters get a ⭐, no ads and a golden profile.</p>
+      <a class="btn block" href="#/plus">⭐ DogPic Plus</a>
+      ${store.money?.donateUrl ? `<a class="btn ghost block" href="${esc(store.money.donateUrl)}" target="_blank" rel="noopener">🦴 Buy us a treat</a>` : ""}
+    </section>
     <div id="sideAd"></div>
     <footer class="side-foot">
-      <a href="/breeds">Breeds</a> · <a href="/guides/">Guides</a> · <a href="about.html">About</a> · <a href="contact.html">Contact</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a>
+      <a href="/breeds">Breeds</a> · <a href="/guides/">Guides</a> · <a href="/shop">Shop</a> · <a href="about.html">About</a> · <a href="contact.html">Contact</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a>
       <p>© ${new Date().getFullYear()} DogPic.net</p>
     </footer>`;
   syncSideAd();
+  if (store.listContests) {
+    import("./extras.js?v=19").then(m => m.contestStrip(store)).then(html => { const box = $("#sideContest"); if (box) box.innerHTML = html; }).catch(() => {});
+  }
   try {
     const dog = await dogOfTheDay();
     $("#dotd").innerHTML = dog
@@ -240,6 +256,8 @@ async function dogOfTheDay() {
 
 // The site's own account gets a small "Official" label.
 const officialTag = name => name === "dogpic" ? ` <span class="official" title="DogPic's official account">✓ Official</span>` : "";
+// DogPic Plus supporters get a ⭐ next to their name.
+const plusTag = on => on ? ` <a class="plus-tag" href="#/plus" title="DogPic Plus supporter">⭐</a>` : "";
 
 // ---------- Post card ----------
 function postCard(p, liked, { big = false } = {}) {
@@ -251,7 +269,7 @@ function postCard(p, liked, { big = false } = {}) {
   const ch = p.challengeDate ? challengeFor(p.challengeDate) : null;
   a.innerHTML = `
     <header class="post-head">
-      <a class="user" href="#/u/${enc(p.username)}">${avatar(p.username, 32, p.avatar)}<span>${esc(p.username)}</span>${officialTag(p.username)}</a>
+      <a class="user" href="#/u/${enc(p.username)}">${avatar(p.username, 32, p.avatar)}<span>${esc(p.username)}</span>${officialTag(p.username)}</a>${plusTag(p.plus)}
       <time datetime="${esc(p.createdAt)}">${timeAgo(p.createdAt)}</time>
       <button class="icon-btn more-btn" aria-label="More options for this post">⋯</button>
     </header>
@@ -265,7 +283,8 @@ function postCard(p, liked, { big = false } = {}) {
     <div class="post-body">
       <p class="post-title"><strong>${esc(p.dogName)}</strong>
         <a class="tag" href="#/breed/${enc(p.breed)}">${esc(p.breed)}</a>
-        ${ch ? `<a class="tag challenge-tag" href="#/challenge" title="Challenge entry">${ch.emoji} ${esc(ch.theme)}</a>` : ""}</p>
+        ${ch ? `<a class="tag challenge-tag" href="#/challenge" title="Challenge entry">${ch.emoji} ${esc(ch.theme)}</a>` : ""}
+        ${p.contestId ? `<a class="tag challenge-tag" href="#/contest/${enc(p.contestId)}" title="Contest entry">🏆 ${esc(p.contestTitle || "Contest")}</a>` : ""}</p>
       ${p.caption ? `<p class="caption">${esc(p.caption)}</p>` : ""}
     </div>`;
   const likeBtn = a.querySelector(".like-btn");
@@ -304,7 +323,7 @@ function setLike(btn, on, n) {
 // Share opens the "share picture" maker (story/post image) with a copy-link button.
 async function share(p, heading) {
   try {
-    const { openShareDialog } = await import("./sharecard.js?v=18");
+    const { openShareDialog } = await import("./sharecard.js?v=19");
     await openShareDialog(p, { url: postUrl(p.id), heading });
   } catch {
     const url = postUrl(p.id);
@@ -366,7 +385,9 @@ function thumbGrid(posts) {
 // ---------- Feed ----------
 async function renderFeed({ breed = "", q = "" }) {
   const t = ++renderId;
-  const sort = sessionStorage.getItem("dp_sort") || "new";
+  const canFollow = !!(me?.username && store.follow);
+  let sort = sessionStorage.getItem("dp_sort") || "new";
+  if (sort === "following" && (!canFollow || breed || q)) sort = "new";
   const c = todayChallenge();
   $("#searchInput").value = q;
   if (breed) document.title = `${breed} pictures · DogPic`;
@@ -374,6 +395,7 @@ async function renderFeed({ breed = "", q = "" }) {
   view.innerHTML = `
     <a class="card challenge-strip mobile-only" href="#/challenge">
       <span>${c.emoji} Today's challenge: <strong>${esc(c.theme)}</strong></span><span class="go">Enter →</span></a>
+    <div id="contestStrip"></div>
     <div class="feed-head">
       <h1>${esc(title)}</h1>
       <div class="chips" aria-label="Filter by breed">
@@ -385,7 +407,7 @@ async function renderFeed({ breed = "", q = "" }) {
         </select>
       </div>
       <div class="tabs" role="tablist" aria-label="Sort">
-        ${[["new", "🆕 New"], ["week", "🔥 Top this week"], ["all", "🏆 All-time"]].map(([k, l]) =>
+        ${[["new", "🆕 New"], ...(canFollow && !breed && !q ? [["following", "👣 Following"]] : []), ["week", "🔥 Top this week"], ["all", "🏆 All-time"]].map(([k, l]) =>
           `<button role="tab" data-sort="${k}" aria-selected="${k === sort}">${l}</button>`).join("")}
       </div>
     </div>
@@ -396,6 +418,11 @@ async function renderFeed({ breed = "", q = "" }) {
     b.onclick = () => { sessionStorage.setItem("dp_sort", b.dataset.sort); feedObserver?.disconnect(); renderFeed({ breed, q }); };
   });
   feedState = { t, breed, q, sort, offset: 0, count: 0, done: false, loading: false };
+  if (!breed && !q && store.listContests) {
+    import("./extras.js?v=19").then(m => m.contestStrip(store)).then(html => {
+      if (t === renderId && $("#contestStrip")) $("#contestStrip").innerHTML = html;
+    }).catch(() => {});
+  }
   feedObserver = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) loadMore(); }, { rootMargin: "800px" });
   feedObserver.observe($("#feedMore"));
   await loadMore();
@@ -409,7 +436,8 @@ async function loadMore() {
   try {
     const posts = await store.listPosts({
       breed: s.breed, q: s.q,
-      sort: s.sort === "new" ? "new" : "top",
+      sort: s.sort === "new" || s.sort === "following" ? "new" : "top",
+      following: s.sort === "following",
       since: s.sort === "week" ? utcDayStart(-7) : null,
       limit: PAGE_SIZE, offset: s.offset,
     });
@@ -425,8 +453,11 @@ async function loadMore() {
     if (!s.count) {
       feed.innerHTML = `<section class="card center empty">
         <p class="big-emoji">🐶</p>
-        <p>${s.q || s.breed ? "No pups match that yet." : "No pups here yet."} Be the first to share one!</p>
-        <a class="btn primary" href="#/new">Share a dog pic</a></section>`;
+        ${s.sort === "following"
+          ? `<p>Follow other dog lovers to see their pups here. Tap a name on any photo, then <strong>Follow</strong>.</p>
+             <a class="btn primary" href="#/top">Find dogs to follow</a>`
+          : `<p>${s.q || s.breed ? "No pups match that yet." : "No pups here yet."} Be the first to share one!</p>
+             <a class="btn primary" href="#/new">Share a dog pic</a>`}</section>`;
     }
     $("#feedMore").innerHTML = s.done && s.count > PAGE_SIZE ? `<p class="muted">You've seen every pup 🐾 Come back tomorrow for more!</p>` : "";
   } catch (e) {
@@ -534,22 +565,27 @@ async function renderProfile(username) {
   if (t !== renderId) return;
   if (!prof) { view.innerHTML = errorBox("We couldn't find anyone with that name."); return; }
   const { user, stats } = prof;
+  let followers = prof.followers || 0;
   const badges = computeBadges(stats);
   const earned = badges.filter(b => b.earned);
   const isMe = me?.id === user.id;
   document.title = `@${user.username} · DogPic`;
   view.innerHTML = `
-    <section class="card profile-head">
+    <section class="card profile-head${user.plus ? " is-plus" : ""}">
       ${avatar(user.username, 76, user.avatar)}
       <div class="ph-main">
-        ${user.displayName ? `<h1>${esc(user.displayName)}${officialTag(user.username)}</h1><p class="ph-handle">@${esc(user.username)}</p>`
-          : `<h1>@${esc(user.username)}${officialTag(user.username)}</h1>`}
+        ${user.displayName ? `<h1>${esc(user.displayName)}${officialTag(user.username)}${plusTag(user.plus)}</h1><p class="ph-handle">@${esc(user.username)}</p>`
+          : `<h1>@${esc(user.username)}${officialTag(user.username)}${plusTag(user.plus)}</h1>`}
         ${user.bio ? `<p class="ph-bio">${esc(user.bio)}</p>` : ""}
         <p class="muted">${user.location ? `📍 ${esc(user.location)} · ` : ""}Joined ${new Date(user.createdAt).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</p>
+        ${store.follow ? `<p class="follow-counts"><button type="button" class="link-btn" data-follows="followers"><strong id="followerN">${followers}</strong> follower${followers === 1 ? "" : "s"}</button>
+          · <button type="button" class="link-btn" data-follows="following"><strong>${prof.following}</strong> following</button></p>` : ""}
         <p class="badge-row" aria-label="Badges earned">${earned.map(b => `<span title="${esc(b.name)}">${b.emoji}</span>`).join("")}</p>
       </div>
       <div class="ph-actions">
+        ${!isMe && store.follow ? `<button id="followBtn" class="btn small ${prof.isFollowing ? "" : "primary"}" aria-pressed="${prof.isFollowing}">${prof.isFollowing ? "✓ Following" : "＋ Follow"}</button>` : ""}
         <button id="shareProfile" class="btn small">📤 Share</button>
+        ${isMe && store.follow ? `<a class="btn small" href="#/poster/${enc(user.username)}">📄 Poster</a>` : ""}
         ${isMe && store.getMe ? `<a class="btn small" href="#/settings">⚙️ Settings</a>` : ""}
         ${isMe && me.isAdmin ? `<a class="btn small" href="${ADMIN_PATH}">🛡️ Admin</a>` : ""}
         ${isMe ? `<button id="signOut" class="btn small ghost">Log out</button>` : ""}
@@ -590,9 +626,29 @@ async function renderProfile(username) {
     } catch (e) { toast(e.message); }
   });
   $("#shareProfile").onclick = () => copyText(`${CONFIG.siteUrl}/#/u/${enc(user.username)}`);
+  view.querySelectorAll("[data-follows]").forEach(b => b.onclick = async () => {
+    try { (await import("./extras.js?v=19")).showFollows(pageContext(), user.username, b.dataset.follows); } catch (e) { toast(e.message); }
+  });
+  const fb = $("#followBtn");
+  if (fb) fb.onclick = async () => {
+    if (!me?.username) return needLogin();
+    const on = fb.getAttribute("aria-pressed") !== "true";
+    fb.disabled = true;
+    try {
+      followers = await store.follow(user.id, on);
+      fb.setAttribute("aria-pressed", String(on));
+      fb.textContent = on ? "✓ Following" : "＋ Follow";
+      fb.classList.toggle("primary", !on);
+      const n = $("#followerN");
+      if (n) { n.textContent = followers; n.parentElement.lastChild.textContent = ` follower${followers === 1 ? "" : "s"}`; }
+      if (on) toast(`You'll see @${user.username}'s pups in your Following feed 🐾`);
+    } catch (e) { toast(e.message); }
+    fb.disabled = false;
+  };
   $("#signOut")?.addEventListener("click", async () => {
     await store.signOut();
     me = null;
+    setAdFree(false);
     renderUserSlot();
     toast("Logged out. See you tomorrow! 👋");
     go("");
@@ -604,8 +660,8 @@ async function renderProfile(username) {
 }
 
 // ---------- Upload ----------
-function renderUpload() {
-  ++renderId;
+function renderUpload(contestId = "") {
+  const t = ++renderId;
   document.title = "Share a dog pic · DogPic";
   if (!me?.username) {
     sessionStorage.setItem("dp_after", "#/new");
@@ -632,12 +688,22 @@ function renderUpload() {
           <textarea name="caption" maxlength="300" rows="3" placeholder="What's the story?"></textarea></label>
         <label class="check"><input type="checkbox" name="challenge" checked>
           <span>Enter today's challenge: <strong>${c.emoji} ${esc(c.theme)}</strong></span></label>
+        <div id="contestPick"></div>
         <button class="btn primary block" id="postBtn">Post</button>
         <p class="muted small">By posting you agree to the <a href="terms.html">Terms</a>. Only post photos you took or have the right to share.</p>
       </form>
     </section>`;
   const form = $("#postForm");
   const input = form.photo;
+  if (store.listContests) {
+    store.listContests().then(({ active }) => {
+      if (t !== renderId || !active.length) return;
+      $("#contestPick").innerHTML = `<label>Enter a contest <span class="muted">(optional)</span><select name="contestId">
+        <option value="">No thanks</option>
+        ${active.map(x => `<option value="${esc(x.id)}"${x.id === contestId ? " selected" : ""}>🏆 ${esc(x.title)}${x.prize ? ` (prize: ${esc(x.prize)})` : ""}</option>`).join("")}
+      </select></label>`;
+    }).catch(() => {});
+  }
   const showPreview = () => {
     const f = input.files[0];
     if (!f) return;
@@ -674,6 +740,7 @@ function renderUpload() {
         breed: form.breed.value.trim(),
         caption: form.caption.value.trim(),
         challengeDate: form.challenge.checked ? c.date : null,
+        contestId: form.contestId?.value || "",
       });
       toast("Posted! 🎉");
       const fresh = (await myBadges()).filter(b => !before.some(x => x.id === b.id));
@@ -743,6 +810,7 @@ async function wireGoogle(text) {
 // ---------- Sign up / Log in / Verify / Forgot password ----------
 async function afterLogin() {
   me = await store.getSession();
+  setAdFree(me?.plus);
   renderUserSlot();
   toast(`Welcome, @${me.username}! 🐾`);
   refreshUnread(true);
@@ -970,18 +1038,24 @@ function pageContext() {
     view, store, loading, ADMIN_PATH,
     get me() { return me; },
     setMe(u) { me = u; renderUserSlot(); },
-    go, ask, errorBox, thumbGrid, onSubmit, passwordField, wirePasswordToggles, officialTag,
+    go, ask, errorBox, thumbGrid, onSubmit, passwordField, wirePasswordToggles, officialTag, postCard,
+    async reloadSession() { await store.init(); me = await store.getSession(); setAdFree(me?.plus); renderUserSlot(); renderSidebar(); },
     newRender: () => ++renderId, isCurrent: t => t === renderId,
   };
 }
 
 async function renderSettings() {
-  const { renderSettingsPage } = await import("./settings.js?v=18");
+  const { renderSettingsPage } = await import("./settings.js?v=19");
   return renderSettingsPage(pageContext());
 }
 
+async function extrasPage(name, arg) {
+  const m = await import("./extras.js?v=19");
+  return m[name](pageContext(), arg);
+}
+
 async function renderNotifications() {
-  const { renderNotificationsPage } = await import("./notifications.js?v=18");
+  const { renderNotificationsPage } = await import("./notifications.js?v=19");
   return renderNotificationsPage({ ...pageContext(), showUnread });
 }
 
@@ -990,7 +1064,7 @@ async function renderAdmin() {
   if (!document.querySelector('meta[name="robots"][content^="noindex"]')) {
     document.head.insertAdjacentHTML("beforeend", '<meta name="robots" content="noindex, nofollow">');
   }
-  const { renderAdminPage } = await import("./admin.js?v=18");
+  const { renderAdminPage } = await import("./admin.js?v=19");
   return renderAdminPage(pageContext());
 }
 

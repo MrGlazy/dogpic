@@ -18,6 +18,7 @@ RewriteRule ^uploads/t/(400|800)/([0-9]{4}/[0-9]{2}/[a-f0-9]{32}\.jpg)$ thumb.ph
 RewriteRule ^dog/([0-9]+)(-[a-z0-9-]*)?/?$ dog.php?id=$1 [L,QSA]
 RewriteRule ^breed/([a-z0-9-]+)/?$ breed.php?b=$1 [L,QSA]
 RewriteRule ^breeds/?$ breed.php [L,QSA]
+RewriteRule ^shop/?$ shop.php [L,QSA]
 RewriteRule ^sitemap\.xml$ sitemap.php [L]
 # Admin dashboard: the app itself, opened at its own address (the server checks you're an admin)
 RewriteRule ^adminaccess/1/?$ index.html [L]

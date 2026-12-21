@@ -1,10 +1,19 @@
 // js/ads.js
 // Google AdSense slots. Until AdSense is set up in config.js, each slot shows a
 // "house promo" for DogPic itself, which pushes the daily habits instead.
-import { CONFIG } from "./config.js?v=18";
-import { esc } from "./utils.js?v=18";
+import { CONFIG } from "./config.js?v=19";
+import { esc } from "./utils.js?v=19";
 
 let loaded = false;
+let adFree = false;
+
+// DogPic Plus supporters see no ads. Remembered in this browser so the next visit
+// can pause AdSense before it loads (see the small script in index.html).
+export function setAdFree(on) {
+  adFree = !!on;
+  try { on ? localStorage.setItem("dp_plus", "1") : localStorage.removeItem("dp_plus"); } catch { /* private mode */ }
+  if (adFree) document.querySelectorAll(".ad-box:not(.house)").forEach(b => b.remove());
+}
 export function initAds() {
   if (loaded || !CONFIG.adsenseClient) return;
   loaded = true;
@@ -28,6 +37,7 @@ let houseIndex = Math.floor(Math.random() * HOUSE.length);
 export function adSlot(kind) {
   const box = document.createElement("div");
   box.className = `ad-box ad-${kind}`;
+  if (adFree) { box.hidden = true; return box; }
   const slot = CONFIG.adSlots?.[kind];
   if (CONFIG.adsenseClient && slot) {
     box.innerHTML = `<span class="ad-label">Advertisement</span>

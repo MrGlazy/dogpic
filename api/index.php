@@ -3,6 +3,7 @@
 declare(strict_types=1);
 require __DIR__ . '/lib.php';
 require __DIR__ . '/notify.php';
+require __DIR__ . '/extras.php';
 
 set_exception_handler(function (Throwable $e) {
     error_log('DogPic API: ' . $e);
@@ -23,7 +24,10 @@ const OFFICIAL = 'dogpic';
 const GOOGLE_CLIENT_ID = '977324025669-m8o7mbe7798fu76l8mvsanbm2q501bch.apps.googleusercontent.com'; // from Google Cloud → Credentials → OAuth client ID (Web)
 const RESERVED = ['admin', 'administrator', 'dogpic', 'support', 'moderator', 'mod', 'staff', 'official', 'help', 'root', 'system'];
 
-const POST_SELECT = 'SELECT p.*, u.username, u.avatar_path FROM posts p JOIN users u ON u.id = p.user_id';
+const POST_SELECT = 'SELECT p.*, u.username, u.avatar_path, u.plus_until, ct.title AS contest_title FROM posts p JOIN users u ON u.id = p.user_id LEFT JOIN contests ct ON ct.id = p.contest_id';
+
+// Money, contest and follow routes live in extras.php.
+extras_route("$method $route");
 
 switch ("$method $route") {
 
@@ -36,7 +40,7 @@ switch ("$method $route") {
     case 'GET session':
         $u = current_user();
         json_out(['user' => $u ? user_out($u) : null, 'googleClientId' => google_client_id(),
-                  'unread' => $u && $u['username'] ? unread_count((int) $u['id']) : 0]);
+                  'unread' => $u && $u['username'] ? unread_count((int) $u['id']) : 0, 'money' => money_public()]);
 
     case 'POST auth/signup':
         $name = strtolower(ltrim(text_in(body(), 'username', 21, 'Username'), '@'));
@@ -258,6 +262,8 @@ switch ("$method $route") {
             'notifyEmail' => (bool) $row['notify_email'],
             'createdAt' => iso($row['created_at']),
             'isOfficial' => $row['username'] === OFFICIAL,
+            'plus' => is_plus($row),
+            'plusUntil' => is_plus($row) ? iso($row['plus_until']) : null,
             'counts' => [
                 'posts' => (int) q('SELECT COUNT(*) FROM posts WHERE user_id = ?', [$u['id']])->fetchColumn(),
                 'likesGiven' => (int) q('SELECT COUNT(*) FROM likes WHERE user_id = ?', [$u['id']])->fetchColumn(),
@@ -426,6 +432,16 @@ switch ("$method $route") {
             $where[] = 'p.user_id = ?';
             $args[] = int_in($uid);
         }
+        if (($cid = (string) ($_GET['contestId'] ?? '')) !== '') {
+            $where[] = 'p.contest_id = ?';
+            $args[] = int_in($cid);
+        }
+        if (!empty($_GET['following'])) {
+            // "Following" tab: photos from people you follow.
+            $me = require_user();
+            $where[] = 'p.user_id IN (SELECT followee_id FROM follows WHERE follower_id = ?)';
+            $args[] = $me['id'];
+        }
         if (($cd = (string) ($_GET['challengeDate'] ?? '')) !== '') {
             if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $cd)) {
                 fail(400, 'Invalid date.');
@@ -471,9 +487,10 @@ switch ("$method $route") {
         $breed = text_in($src, 'breed', 60, 'Breed');
         $caption = text_in($src, 'caption', 300, 'Caption', false);
         $challenge = !empty($src['challenge']) && $src['challenge'] !== 'false' ? gmdate('Y-m-d') : null;
+        $contest = contest_for_new_post($src['contestId'] ?? null);
         $path = save_upload($_FILES['photo'] ?? []);
-        q('INSERT INTO posts (user_id, image_path, dog_name, breed, caption, challenge_date, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            [$u['id'], $path, $dogName, $breed, $caption, $challenge, now()]);
+        q('INSERT INTO posts (user_id, image_path, dog_name, breed, caption, challenge_date, contest_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            [$u['id'], $path, $dogName, $breed, $caption, $challenge, $contest, now()]);
         $row = q(POST_SELECT . ' WHERE p.id = ?', [db()->lastInsertId()])->fetch();
         json_out(['post' => post_out($row)]);
 
@@ -584,17 +601,22 @@ switch ("$method $route") {
         if (!preg_match(USERNAME_RE, $name)) {
             json_out(['profile' => null]);
         }
-        $user = q('SELECT id, username, display_name, bio, location, avatar_path, created_at FROM users WHERE username = ? AND is_banned = 0', [$name])->fetch();
+        $user = q('SELECT id, username, display_name, bio, location, avatar_path, created_at, plus_until FROM users WHERE username = ? AND is_banned = 0', [$name])->fetch();
         if (!$user) {
             json_out(['profile' => null]);
         }
         $posts = q('SELECT created_at, like_count, challenge_date, breed FROM posts WHERE user_id = ? AND is_hidden = 0', [$user['id']])->fetchAll();
         $comments = (int) q('SELECT COUNT(*) FROM comments WHERE user_id = ?', [$user['id']])->fetchColumn();
+        $viewer = current_user();
         json_out(['profile' => [
+            'followers' => (int) q('SELECT COUNT(*) FROM follows f JOIN users u ON u.id = f.follower_id AND u.is_banned = 0 WHERE f.followee_id = ?', [$user['id']])->fetchColumn(),
+            'following' => (int) q('SELECT COUNT(*) FROM follows f JOIN users u ON u.id = f.followee_id AND u.is_banned = 0 WHERE f.follower_id = ?', [$user['id']])->fetchColumn(),
+            'isFollowing' => $viewer && (bool) q('SELECT 1 FROM follows WHERE follower_id = ? AND followee_id = ?', [$viewer['id'], $user['id']])->fetch(),
             'user' => [
                 'id' => (string) $user['id'], 'username' => $user['username'], 'createdAt' => iso($user['created_at']),
                 'displayName' => $user['display_name'] ?? '', 'bio' => $user['bio'] ?? '', 'location' => $user['location'] ?? '',
                 'avatar' => avatar_url($user['avatar_path']),
+                'plus' => is_plus($user),
             ],
             'posts' => array_map(fn ($p) => [
                 'createdAt' => iso($p['created_at']), 'likes' => (int) $p['like_count'],
@@ -689,6 +711,7 @@ switch ("$method $route") {
             'banned' => (bool) $r['is_banned'], 'isAdmin' => is_admin($r), 'isOfficial' => $r['username'] === OFFICIAL,
             'createdAt' => iso($r['created_at']), 'lastSeen' => iso($r['last_seen_at']),
             'posts' => (int) $r['posts'], 'comments' => (int) $r['comments'], 'likesGiven' => (int) $r['likes_given'],
+            'plus' => is_plus($r), 'plusUntil' => is_plus($r) ? iso($r['plus_until']) : null, 'plusPaid' => !empty($r['stripe_customer']),
         ], $rows)]);
 
     case 'POST admin/user':

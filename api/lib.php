@@ -115,6 +115,46 @@ function install_if_needed(PDO $pdo): void
         $pdo->exec('CREATE TABLE IF NOT EXISTS starter_posts (file VARCHAR(120) NOT NULL PRIMARY KEY, post_id INT UNSIGNED NULL,
                     created_at DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
     }
+    // Money and community features: site settings, DogPic Plus supporters, contests and follows.
+    try {
+        $pdo->query('SELECT 1 FROM follows LIMIT 0');
+    } catch (PDOException $e) {
+        $pdo->exec('CREATE TABLE IF NOT EXISTS site_settings (
+  k VARCHAR(40) NOT NULL PRIMARY KEY,
+  v VARCHAR(500) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+        $pdo->exec('CREATE TABLE IF NOT EXISTS contests (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  title VARCHAR(80) NOT NULL,
+  description VARCHAR(600) NOT NULL DEFAULT \'\',
+  prize VARCHAR(120) NOT NULL DEFAULT \'\',
+  sponsor_name VARCHAR(80) NOT NULL DEFAULT \'\',
+  sponsor_url VARCHAR(300) NOT NULL DEFAULT \'\',
+  starts_on DATE NOT NULL,
+  ends_on DATE NOT NULL,
+  created_at DATETIME NOT NULL,
+  INDEX contest_dates (ends_on, starts_on)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+        try {
+            $pdo->query('SELECT contest_id FROM posts LIMIT 0');
+        } catch (PDOException $e2) {
+            $pdo->exec('ALTER TABLE posts ADD COLUMN contest_id INT UNSIGNED NULL, ADD INDEX post_contest (contest_id, like_count)');
+        }
+        try {
+            $pdo->query('SELECT plus_until FROM users LIMIT 0');
+        } catch (PDOException $e2) {
+            $pdo->exec('ALTER TABLE users ADD COLUMN plus_until DATETIME NULL, ADD COLUMN stripe_customer VARCHAR(64) NULL');
+        }
+        $pdo->exec('CREATE TABLE IF NOT EXISTS follows (
+  follower_id INT UNSIGNED NOT NULL,
+  followee_id INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL,
+  PRIMARY KEY (follower_id, followee_id),
+  INDEX follow_followee (followee_id),
+  FOREIGN KEY (follower_id) REFERENCES users (id) ON DELETE CASCADE,
+  FOREIGN KEY (followee_id) REFERENCES users (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+    }
 }
 
 function q(string $sql, array $args = []): PDOStatement
@@ -238,7 +278,7 @@ function current_user(): ?array
     if (!preg_match('/^[a-f0-9]{64}$/', $token)) {
         return null;
     }
-    $row = q('SELECT u.id, u.email, u.username, u.is_banned, u.avatar_path, u.last_seen_at, u.password_hash, u.created_at
+    $row = q('SELECT u.id, u.email, u.username, u.is_banned, u.avatar_path, u.last_seen_at, u.password_hash, u.created_at, u.plus_until
               FROM sessions s JOIN users u ON u.id = s.user_id
               WHERE s.token_hash = ? AND s.expires_at > UTC_TIMESTAMP()', [hash('sha256', $token)])->fetch();
     if ($row && !$row['is_banned']) {
@@ -289,7 +329,14 @@ function user_out(array $u): array
         'needsUsername' => !$u['username'],
         'isAdmin' => is_admin($u),
         'avatar' => avatar_url($u['avatar_path'] ?? null),
+        'plus' => is_plus($u),
     ];
+}
+
+// DogPic Plus supporter (paid through Stripe, or given by an admin).
+function is_plus(?array $u): bool
+{
+    return $u && !empty($u['plus_until']) && strtotime($u['plus_until'] . ' UTC') > time();
 }
 
 function avatar_url(?string $path): ?string
@@ -406,6 +453,9 @@ function post_out(array $r): array
         'breed' => $r['breed'],
         'caption' => $r['caption'],
         'challengeDate' => $r['challenge_date'],
+        'contestId' => !empty($r['contest_id']) ? (string) $r['contest_id'] : null,
+        'contestTitle' => $r['contest_title'] ?? null,
+        'plus' => is_plus($r),
         'likes' => (int) $r['like_count'],
         'comments' => (int) $r['comment_count'],
         'createdAt' => iso($r['created_at']),

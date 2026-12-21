@@ -17,6 +17,10 @@ It runs on ordinary **Hostinger web hosting** (PHP + MySQL). There's nothing to 
 - **Protection against abuse:** limits on login attempts, email codes, posts, comments, likes and reports; only real photos are accepted
 - **Ad slots** (Google AdSense) in the feed, the sidebar and under posts
 - Works on phones (bottom tab bar, add to home screen)
+- **Follow** other dog lovers, with a **👣 Following** feed tab and a 🔔 when someone follows you
+- **Sponsored contests** (admin page → 🏆 Contests): dates, prize, sponsor; the most-liked entry wins
+- **Money** (admin page → 💰 Money): Amazon affiliate links on `/shop` and breed pages, a "Buy us a treat" donation button, and **⭐ DogPic Plus**, a monthly supporter subscription through Stripe (star badge, no ads, golden profile). Plus stays "coming soon" until the three Stripe keys are in `api/config.php` (see `config.sample.php`).
+- **Printable QR poster** (`#/poster`) for the vet, groomer or dog park
 
 ## Put it live on Hostinger
 
@@ -94,6 +98,10 @@ Set `backend: "demo"` in `js/config.js`, then run `python3 -m http.server 8000` 
 ## Files
 ```
 index.html                 the app shell
+shop.php                   /shop: dog gear ideas with Amazon affiliate links
+api/extras.php             Plus (Stripe), contests, follows, money settings
+js/extras.js               Plus, contests and poster pages
+js/vendor/qrcode.js        QR code generator (MIT, by Kazuhiko Arase)
 index.php                  serves the homepage with the newest dogs already in the page (for Google)
 thumb.php                  makes 400/800 px copies of photos in uploads/t/ the first time they're needed
 guides/                    original dog-photo articles

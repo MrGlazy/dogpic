@@ -4,7 +4,7 @@
 // (at most one email every few hours, never while they're on the site, and only if they want them).
 declare(strict_types=1);
 
-const NOTIFY_TYPES = ['like', 'comment', 'mention'];
+const NOTIFY_TYPES = ['like', 'comment', 'mention', 'follow'];
 
 function notify(int $to, int $actor, string $type, ?int $postId, ?int $commentId = null): void
 {
@@ -135,6 +135,7 @@ function notification_line(array $i): string
         'like' => "@{$i['username']} loved {$dog}'s photo ❤️",
         'comment' => "@{$i['username']} commented on {$dog}: $snippet",
         'mention' => "@{$i['username']} mentioned you: $snippet",
+        'follow' => "@{$i['username']} started following you 🐾",
         default => "@{$i['username']} did something on DogPic",
     };
 }
