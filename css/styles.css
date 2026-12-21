@@ -414,3 +414,63 @@ dialog:has(.share-dlg) { width: min(440px, calc(100% - 32px)); }
 .guide-list p { margin: 6px 0; }
 .ssr-intro h1 { margin-top: 0; }
 #view { min-height: 100vh; } /* keeps the footer from jumping while the page loads */
+
+/* ---------- Money, contests, follows, poster ---------- */
+.tabs { overflow-x: auto; scrollbar-width: none; }
+.tabs button { white-space: nowrap; }
+.plus-tag { text-decoration: none; font-size: .85em; margin-left: 2px; }
+.profile-head.is-plus .avatar { box-shadow: 0 0 0 3px #fff, 0 0 0 6px #f5b301; }
+.support-card .btn { margin-top: 8px; }
+.contest-strip { display: flex; background: #fff4cc; color: inherit; }
+.side-card + #sideContest .contest-strip, #sideContest .contest-strip { flex-direction: column; align-items: flex-start; }
+.contest-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.contest-card { display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: inherit; border: 2px solid transparent; }
+.contest-card.active { border-color: #f5b301; }
+.contest-card:hover { transform: translateY(-1px); }
+.contest-title { font-size: 1.1rem; }
+.contest-status { font-size: .8rem; font-weight: 700; color: var(--muted); }
+.contest-prize { font-size: 1.05rem; }
+.contest-sponsor a { font-weight: 700; }
+.plus-hero { text-align: center; }
+.plus-perks { list-style: none; padding: 0; margin: 18px auto; max-width: 460px; text-align: left; display: grid; gap: 12px; }
+.plus-perks li { display: flex; gap: 12px; align-items: flex-start; }
+.plus-perks li > span { font-size: 1.6rem; line-height: 1; }
+.plus-perks p { margin: 2px 0 0; }
+.plus-action { margin: 16px 0 6px; }
+.big-btn { font-size: 1.05rem; padding: .8em 1.6em; }
+.plus-thanks, .plus-soon { font-size: 1.1rem; font-weight: 600; }
+.follow-counts { margin: 4px 0; }
+.link-btn { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.link-btn:hover { text-decoration: underline; }
+.follow-list { list-style: none; padding: 0; margin: 0; max-height: 55vh; overflow: auto; }
+.follow-list a { display: flex; gap: 10px; align-items: center; padding: 8px 4px; text-decoration: none; color: inherit; border-bottom: 1px solid var(--line); }
+.follow-list a > span:last-child { display: flex; flex-direction: column; }
+.shop-list { list-style: none; padding: 0; margin: 0; }
+.shop-list li { display: flex; gap: 14px; align-items: center; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--line); }
+.shop-list li p { margin: 2px 0 0; color: var(--muted); font-size: .95rem; }
+.shop-list .btn { flex: none; }
+.shop-section { margin-top: 14px; }
+.affiliate-note { margin-top: 10px; }
+.setup-list { list-style: none; padding: 0; }
+.setup-list li { padding: 3px 0; }
+.two-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.copyable { user-select: all; word-break: break-all; }
+.status.plus { background: #fff4cc; }
+.poster-kind { margin: 10px 0; display: flex; gap: 6px; flex-wrap: wrap; }
+.poster-kind .seg-btn { text-decoration: none; }
+.poster { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow); margin: 16px auto; padding: 40px 32px; max-width: 560px; text-align: center; border: 10px solid #ff7a45; }
+.poster-logo { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 2rem; font-weight: 800; margin: 0; }
+.poster h2 { font-size: 2.6rem; line-height: 1.1; margin: 18px 0 10px; }
+.poster-sub { font-size: 1.2rem; margin: 0 auto 18px; max-width: 420px; }
+.poster-qr { width: min(300px, 70%); margin: 0 auto; }
+.poster-qr svg { width: 100%; height: auto; display: block; }
+.poster-scan { font-size: 1.2rem; font-weight: 700; margin: 14px 0 4px; }
+.poster-url { font-size: 1.3rem; font-weight: 800; color: #c2410c; margin: 0; }
+@media print {
+  body { background: #fff; }
+  .topbar, .sidebar, .bottom-nav, .site-foot, .no-print, #demoBanner, .ad-box, .adsbygoogle { display: none !important; }
+  .layout { display: block; padding: 0; margin: 0; max-width: none; }
+  #view { min-height: 0; }
+  .poster { box-shadow: none; margin: 0 auto; max-width: none; width: 100%; padding: 30mm 15mm; page-break-inside: avoid; }
+  .poster h2 { font-size: 34pt; }
+}

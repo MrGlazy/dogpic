@@ -2,6 +2,7 @@
 // /breeds lists every breed with photos; /breed/golden-retriever shows that breed's photos.
 declare(strict_types=1);
 require __DIR__ . '/seo.php';
+require_once __DIR__ . '/api/extras.php';
 
 const PER_PAGE = 24;
 
@@ -111,6 +112,21 @@ page_head(
   </nav>
   <?php endif; ?>
   <p class="seo-cta-row"><a class="btn primary" href="/#/new">📸 Share your <?= h($breed) ?></a> <a class="btn" href="/breeds">All breeds</a></p>
+  <?php
+  // Gear ideas, as Amazon links carrying DogPic's affiliate tag (only once a tag is set on the admin page).
+  $tagged = false;
+  try { $tagged = setting('amazon_tag') !== ''; } catch (Throwable $e) { }
+  if ($tagged && $breed !== 'Mixed breed' && $breed !== 'Other'): ?>
+  <section class="card shop-section">
+    <h2>Gear for your <?= h($breed) ?></h2>
+    <ul class="shop-list">
+      <?php foreach ([['Harnesses', "$breed harness"], ['Toys', "$breed dog toys"], ['Beds', "$breed dog bed"]] as [$label, $search]): ?>
+      <li><div><strong><?= h($label) ?></strong></div><a class="btn small" href="<?= h(amazon_link($search)) ?>" target="_blank" rel="sponsored noopener">See on Amazon</a></li>
+      <?php endforeach; ?>
+    </ul>
+    <p class="muted small affiliate-note">Affiliate links: as an Amazon Associate, DogPic earns from qualifying purchases. <a href="/shop">More gear ideas</a></p>
+  </section>
+  <?php endif; ?>
 </main>
 <?php
 page_foot();

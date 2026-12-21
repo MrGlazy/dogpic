@@ -1,11 +1,11 @@
 // js/admin.js
 // Admin dashboard at dogpic.net/adminaccess/1: overview numbers, every user, photo and comment,
 // reports and tools. Only DogPic admins (the emails in api/config.php) get any data: the server checks every request.
-import { $, esc, avatar, toast, timeAgo, sized } from "./utils.js?v=18";
+import { $, esc, avatar, toast, timeAgo, sized } from "./utils.js?v=19";
 
 const TABS = [
   ["overview", "📊 Overview"], ["users", "👥 Users"], ["photos", "📸 Photos"],
-  ["comments", "💬 Comments"], ["reports", "🚩 Reports"], ["tools", "🧰 Tools"],
+  ["comments", "💬 Comments"], ["reports", "🚩 Reports"], ["money", "💰 Money"], ["contests", "🏆 Contests"], ["tools", "🧰 Tools"],
 ];
 const enc = encodeURIComponent;
 const day = iso => iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—";
@@ -51,7 +51,7 @@ async function showTab() {
   const t = ctx.newRender();
   body.innerHTML = ctx.loading;
   try {
-    await { overview, users, photos, comments, reports, tools }[tab](body, t);
+    await { overview, users, photos, comments, reports, money, contests, tools }[tab](body, t);
   } catch (e) {
     if (ctx.isCurrent(t)) body.innerHTML = ctx.errorBox(e.message || "Something went wrong.");
   }
@@ -134,6 +134,7 @@ function userRow(u, reload) {
     !u.verified && `<span class="status warn">Email not verified</span>`,
     !u.username && `<span class="status warn">No username yet</span>`,
     !u.hasPassword && u.verified && !u.isOfficial && `<span class="status">Google sign-in</span>`,
+    u.plus && `<span class="status plus">⭐ Plus until ${day(u.plusUntil)}${u.plusPaid ? " (paid)" : ""}</span>`,
   ].filter(Boolean).join(" ");
   const safe = u.isAdmin || u.isOfficial;
   row.innerHTML = `
@@ -148,12 +149,30 @@ function userRow(u, reload) {
         ${!u.verified ? `<button class="btn small" data-a="verify">✅ Mark verified</button>` : ""}
         ${u.banned ? `<button class="btn small" data-a="unban">↩️ Unban</button>`
           : safe ? "" : `<button class="btn small danger" data-a="ban">⛔ Ban</button>`}
+        ${u.username && !u.banned ? `<button class="btn small" data-a="plus">⭐ ${u.plus ? "Change Plus" : "Give Plus"}</button>` : ""}
         ${safe ? "" : `<button class="btn small danger" data-a="delete">🗑️ Delete account</button>`}
       </div>
     </div>`;
   row.querySelectorAll("[data-a]").forEach(b => b.onclick = async () => {
     const a = b.dataset.a;
     const who = u.username ? "@" + u.username : u.email;
+    if (a === "plus") {
+      const r = await ctx.ask({
+        title: `DogPic Plus for ${who}`,
+        html: `<p>Give free Plus, for example as a contest prize or a thank-you.${u.plusPaid ? " <strong>They pay through Stripe:</strong> to stop a paid subscription, cancel it in your Stripe dashboard." : ""}</p>
+          <label>How long?<select name="months"><option value="1">1 month</option><option value="3">3 months</option>
+          <option value="12" selected>1 year</option>${u.plus ? `<option value="0">Remove Plus now</option>` : ""}</select></label>`,
+        actions: [{ label: "Save", value: "yes", kind: "primary" }, { label: "Cancel", value: "" }],
+      });
+      if (r.value !== "yes") return;
+      try {
+        const m = +r.form.elements.months.value;
+        await ctx.store.adminPlus(u.id, m);
+        toast(m ? "Plus given ⭐" : "Plus removed");
+        reload();
+      } catch (e) { toast(e.message); }
+      return;
+    }
     if (a === "ban" || a === "delete") {
       const r = await ctx.ask({
         title: a === "ban" ? `Ban ${who}?` : `Delete ${who}'s account?`,
@@ -319,6 +338,109 @@ async function reports(body, t) {
 }
 
 // ---------- Tools ----------
+// ---------- Money: affiliate links, donations, DogPic Plus ----------
+async function money(body, t) {
+  const m = await ctx.store.adminMoney();
+  if (!ctx.isCurrent(t)) return;
+  const s = m.settings;
+  const st = m.stripe;
+  const ready = st.secretKey && st.priceId && st.webhookSecret;
+  const check = (ok, label) => `<li>${ok ? "✅" : "⬜"} ${label}</li>`;
+  body.innerHTML = `
+    <section class="card">
+      <h2>🛍️ Amazon affiliate links</h2>
+      <p class="muted">The <a href="/shop" target="_blank" rel="noopener">shop page</a> and breed pages link to Amazon. With your tracking ID,
+        you earn a commission when someone buys. Sign up at <a href="https://partenaires.amazon.fr/" target="_blank" rel="noopener">partenaires.amazon.fr</a>
+        (or the Associates programme of your Amazon store).</p>
+      <form id="moneyForm" class="settings-form">
+        <label>Tracking ID <span class="muted small">(looks like dogpic-21)</span><input name="amazonTag" maxlength="40" value="${esc(s.amazonTag)}" placeholder="dogpic-21"></label>
+        <label>Amazon store<select name="amazonDomain">${m.amazonDomains.map(d => `<option${d === s.amazonDomain ? " selected" : ""}>${d}</option>`).join("")}</select></label>
+        <h2>🦴 Donation button</h2>
+        <p class="muted">A "Buy us a treat" button in the sidebar and on the Plus page. Make a free page at <a href="https://ko-fi.com/" target="_blank" rel="noopener">ko-fi.com</a> or buymeacoffee.com and paste its address.</p>
+        <label>Donation page<input name="donateUrl" type="url" maxlength="300" value="${esc(s.donateUrl)}" placeholder="https://ko-fi.com/dogpic"></label>
+        <h2>⭐ DogPic Plus price</h2>
+        <label>Price shown on the button <span class="muted small">(must match your Stripe price)</span><input name="plusPrice" maxlength="30" value="${esc(s.plusPrice)}"></label>
+        <button class="btn primary">Save</button>
+      </form>
+    </section>
+    <section class="card">
+      <h2>⭐ DogPic Plus (Stripe) ${ready ? `<span class="status">${st.testMode ? "Test mode" : "Live"}</span>` : `<span class="status warn">Not set up</span>`}</h2>
+      <ul class="setup-list">
+        ${check(st.secretKey, "Secret key in <code>api/config.php</code> as <code>stripe_secret_key</code>")}
+        ${check(st.priceId, "Monthly price ID as <code>stripe_price_id</code>")}
+        ${check(st.webhookSecret, "Webhook signing secret as <code>stripe_webhook_secret</code>")}
+      </ul>
+      <p class="muted small">Webhook address to add in Stripe (Developers → Webhooks), with the events <code>checkout.session.completed</code>,
+        <code>customer.subscription.updated</code> and <code>customer.subscription.deleted</code>:<br><code class="copyable">${esc(st.webhookUrl)}</code></p>
+      <h3>Supporters (${m.supporters.length})</h3>
+      ${m.supporters.length ? `<ul class="admin-links">${m.supporters.map(u => `<li><a ${open("u/" + enc(u.username || ""))}><strong>@${esc(u.username || "?")}</strong></a>
+        <span class="muted small">${esc(u.email)} · until ${day(u.until)} · ${u.paid ? "paid" : "free"}</span></li>`).join("")}</ul>`
+        : `<p class="muted">No supporters yet. You can also give Plus for free from the Users tab.</p>`}
+    </section>`;
+  ctx.onSubmit($("#moneyForm"), "Saving…", async f => {
+    await ctx.store.adminSaveMoney({ amazonTag: f.amazonTag.value.trim(), amazonDomain: f.amazonDomain.value, donateUrl: f.donateUrl.value.trim(), plusPrice: f.plusPrice.value.trim() });
+    toast("Saved ✅ Reload the site to see the changes.");
+    money(body, t);
+  });
+}
+
+// ---------- Contests ----------
+async function contests(body, t) {
+  const { active, upcoming, past } = await ctx.store.listContests();
+  if (!ctx.isCurrent(t)) return;
+  const all = [...active, ...upcoming, ...past];
+  const today = new Date().toISOString().slice(0, 10);
+  const inWeek = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+  body.innerHTML = `
+    <section class="card">
+      <h2 id="contestFormTitle">➕ New contest</h2>
+      <p class="muted">A contest runs between two dates (UTC). People enter by posting a photo and choosing the contest.
+        The most-liked photo when it ends wins. A sponsor (a pet shop, groomer, brand…) can pay you or give the prize.</p>
+      <form id="contestForm" class="settings-form">
+        <input type="hidden" name="id">
+        <label>Title<input name="title" maxlength="80" required placeholder="Cutest puppy of January"></label>
+        <label>Description <span class="muted small">(optional)</span><textarea name="description" maxlength="600" rows="3" placeholder="Show us your puppy under 1 year old!"></textarea></label>
+        <label>Prize <span class="muted small">(optional)</span><input name="prize" maxlength="120" placeholder="A €30 voucher from Happy Paws"></label>
+        <label>Sponsor name <span class="muted small">(optional)</span><input name="sponsorName" maxlength="80" placeholder="Happy Paws pet shop"></label>
+        <label>Sponsor website <span class="muted small">(optional)</span><input name="sponsorUrl" type="url" maxlength="300" placeholder="https://…"></label>
+        <div class="two-inputs"><label>Starts<input name="startsOn" type="date" required value="${today}"></label>
+          <label>Ends<input name="endsOn" type="date" required value="${inWeek}"></label></div>
+        <p class="admin-actions"><button class="btn primary">Save contest</button> <button type="button" id="contestReset" class="btn ghost" hidden>Cancel editing</button></p>
+      </form>
+    </section>
+    <h2>All contests</h2>
+    <div class="admin-list">${all.length ? all.map(c => `
+      <section class="card admin-user"><div class="admin-info">
+        <strong><a ${open("contest/" + enc(c.id))}>🏆 ${esc(c.title)}</a></strong> <span class="status${c.status === "active" ? "" : " warn"}">${c.status}</span>
+        <p class="muted small">${esc(c.startsOn)} → ${esc(c.endsOn)} · ${c.entries} entries${c.prize ? ` · 🎁 ${esc(c.prize)}` : ""}${c.sponsorName ? ` · sponsor: ${esc(c.sponsorName)}` : ""}</p>
+        ${c.winner ? `<p class="small">👑 Winner: <a ${open("p/" + enc(c.winner.id))}>${esc(c.winner.dogName)}</a> by
+          <a ${open("u/" + enc(c.winner.username))}>@${esc(c.winner.username)}</a> (❤️ ${c.winner.likes}). Contact them from the Users tab to send the prize.</p>` : ""}
+        <div class="admin-actions"><button class="btn small" data-edit="${esc(c.id)}">✏️ Edit</button>
+          <button class="btn small danger" data-del="${esc(c.id)}">🗑️ Delete</button></div>
+      </div></section>`).join("") : `<section class="card center"><p>No contests yet.</p></section>`}</div>`;
+  const form = $("#contestForm");
+  const reset = () => { form.reset(); form.id.value = ""; form.startsOn.value = today; form.endsOn.value = inWeek; $("#contestFormTitle").textContent = "➕ New contest"; $("#contestReset").hidden = true; };
+  $("#contestReset").onclick = reset;
+  body.querySelectorAll("[data-edit]").forEach(b => b.onclick = () => {
+    const c = all.find(x => x.id === b.dataset.edit);
+    for (const k of ["id", "title", "description", "prize", "sponsorName", "sponsorUrl", "startsOn", "endsOn"]) form[k].value = c[k] || "";
+    $("#contestFormTitle").textContent = "✏️ Edit contest";
+    $("#contestReset").hidden = false;
+    form.scrollIntoView({ behavior: "smooth" });
+  });
+  body.querySelectorAll("[data-del]").forEach(b => b.onclick = async () => {
+    const r = await ctx.ask({ title: "Delete this contest?", html: "<p>The photos stay on DogPic; they just leave the contest.</p>",
+      actions: [{ label: "Delete", value: "yes", kind: "danger" }, { label: "Cancel", value: "" }] });
+    if (r.value !== "yes") return;
+    try { await ctx.store.adminDeleteContest(b.dataset.del); toast("Contest deleted"); contests(body, t); } catch (e) { toast(e.message); }
+  });
+  ctx.onSubmit(form, "Saving…", async f => {
+    await ctx.store.adminSaveContest(Object.fromEntries(["id", "title", "description", "prize", "sponsorName", "sponsorUrl", "startsOn", "endsOn"].map(k => [k, f[k].value.trim()])));
+    toast("Contest saved 🏆");
+    contests(body, t);
+  });
+}
+
 async function tools(body) {
   const links = [
     ["Google Analytics", "https://analytics.google.com/", "Visitors, pages and where people come from"],
@@ -327,6 +449,8 @@ async function tools(body) {
     ["Google Tag Manager", "https://tagmanager.google.com/", "Analytics tags"],
     ["Google Cloud (sign-in)", "https://console.cloud.google.com/auth/clients", "Sign in with Google settings"],
     ["Hostinger", "https://hpanel.hostinger.com/", "Hosting, database and email"],
+    ["Stripe", "https://dashboard.stripe.com/", "DogPic Plus payments and payouts"],
+    ["Amazon Associates", "https://partenaires.amazon.fr/", "Affiliate earnings"],
   ];
   body.innerHTML = `
     <section class="card admin-starter">
