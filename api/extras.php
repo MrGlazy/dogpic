@@ -421,3 +421,94 @@ function apply_subscription(array $sub, int $uid): void
         q('UPDATE users SET plus_until = NULL WHERE id = ? AND stripe_customer = ?', [$uid, $customer]);
     }
 }
+
+// ---------- Winners ----------
+
+// Runs after a response is sent, at most every 10 minutes: tells yesterday's daily challenge winner
+// and each finished contest's winner that they won (🔔, and the usual notification email).
+function run_award_job(): void
+{
+    try {
+        $every = (int) cfg('award_job_seconds', 600);
+        if ($every > 0) {
+            q("INSERT IGNORE INTO app_state (k, v) VALUES ('awardjob', '2000-01-01 00:00:00')");
+            if (!q("UPDATE app_state SET v = ? WHERE k = 'awardjob' AND v <= ?", [now(), gmdate('Y-m-d H:i:s', time() - $every)])->rowCount()) {
+                return;
+            }
+        }
+        $official = (int) q('SELECT id FROM users WHERE username = ?', ['dogpic'])->fetchColumn();
+        if (!$official) {
+            return;
+        }
+        // Each award is claimed once (a row in app_state), so nobody is told twice.
+        $claim = fn (string $key) => q('INSERT IGNORE INTO app_state (k, v) VALUES (?, ?)', [$key, now()])->rowCount() > 0;
+        $yesterday = gmdate('Y-m-d', time() - 86400);
+        $win = q('SELECT id, user_id FROM posts WHERE challenge_date = ? AND is_hidden = 0 AND like_count > 0 ORDER BY like_count DESC, id ASC LIMIT 1', [$yesterday])->fetch();
+        if ($win && $claim("win-challenge:$yesterday")) {
+            notify((int) $win['user_id'], $official, 'win', (int) $win['id']);
+        }
+        $ended = q('SELECT id FROM contests WHERE ends_on < ? AND ends_on >= ?', [gmdate('Y-m-d'), gmdate('Y-m-d', time() - 30 * 86400)])->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($ended as $cid) {
+            $win = q('SELECT id, user_id FROM posts WHERE contest_id = ? AND is_hidden = 0 ORDER BY like_count DESC, id ASC LIMIT 1', [$cid])->fetch();
+            if ($win && $claim("win-contest:$cid")) {
+                notify((int) $win['user_id'], $official, 'win', (int) $win['id']);
+            }
+        }
+        send_weekly_digests();
+    } catch (Throwable $e) {
+        error_log('DogPic awards: ' . $e->getMessage());
+    }
+}
+
+// ---------- Weekly "top dogs" email ----------
+
+// Sends the week's most-loved dogs to people who haven't visited for a week (and want it), a few per run.
+function send_weekly_digests(int $batch = 10): int
+{
+    $week = gmdate('Y-m-d H:i:s', time() - 7 * 86400);
+    $top = q('SELECT p.id, p.dog_name, p.breed, p.image_path, p.like_count, u.username FROM posts p JOIN users u ON u.id = p.user_id
+              WHERE p.is_hidden = 0 AND p.created_at >= ? ORDER BY p.like_count DESC, p.id DESC LIMIT 3', [$week])->fetchAll();
+    if (!$top) {
+        return 0; // a quiet week: nothing worth an email
+    }
+    $people = q("SELECT id, email, username FROM users
+                 WHERE digest_email = 1 AND is_banned = 0 AND email_verified = 1 AND username IS NOT NULL AND username <> 'dogpic'
+                   AND created_at <= ? AND (last_seen_at IS NULL OR last_seen_at <= ?) AND (last_digest_at IS NULL OR last_digest_at <= ?)
+                 ORDER BY id LIMIT $batch", [$week, $week, gmdate('Y-m-d H:i:s', time() - 7 * 86400 + 3600)])->fetchAll();
+    $site = site_url();
+    $h = fn ($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+    $sent = 0;
+    foreach ($people as $p) {
+        // Mark first, so a failure never means the same person gets several emails.
+        q('UPDATE users SET last_digest_at = ? WHERE id = ?', [now(), $p['id']]);
+        $unsub = unsubscribe_url((int) $p['id']) . '&what=digest';
+        $lines = [];
+        $cards = '';
+        foreach ($top as $i => $d) {
+            $url = "$site/dog/" . $d['id'];
+            $lines[] = ['🥇', '🥈', '🥉'][$i] . " {$d['dog_name']} the {$d['breed']} by @{$d['username']} (❤️ {$d['like_count']}): $url";
+            $cards .= '<td style="padding:6px;vertical-align:top;width:33%"><a href="' . $h($url) . '" style="color:#2b2118;text-decoration:none">'
+                . '<img src="' . $h("$site/uploads/t/400/{$d['image_path']}") . '" alt="" width="160" style="width:100%;max-width:160px;border-radius:12px;display:block">'
+                . '<strong style="display:block;margin-top:6px">' . ['🥇', '🥈', '🥉'][$i] . ' ' . $h($d['dog_name']) . '</strong>'
+                . '<span style="font-size:13px;color:#7a6a5c">' . $h($d['breed']) . ' · ❤️ ' . (int) $d['like_count'] . '</span></a></td>';
+        }
+        $subject = "This week's top dogs on DogPic 🐶";
+        $text = "Hi @{$p['username']},\n\nHere are this week's most-loved dogs on DogPic:\n\n" . implode("\n", $lines)
+            . "\n\nThere's a new photo challenge every day: $site/#/challenge\n\n"
+            . "You get this weekly email because you haven't visited DogPic for a while. Turn it off in Settings ($site/#/settings) or unsubscribe: $unsub\n";
+        $html = '<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;color:#2b2118">'
+            . '<h2 style="margin:0 0 12px">🐶 DogPic</h2><p style="font-size:15px">Hi @' . $h($p['username']) . ', here are this week\'s most-loved dogs:</p>'
+            . '<table role="presentation" style="width:100%;border-collapse:collapse"><tr>' . $cards . '</tr></table>'
+            . '<p style="margin:22px 0"><a href="' . $h("$site/#/challenge") . '" style="background:#ff7a45;color:#231004;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:bold">Join today\'s photo challenge</a></p>'
+            . '<p style="font-size:12px;color:#7a6a5c">You get this weekly email because you haven\'t visited DogPic for a while. '
+            . '<a href="' . $h("$site/#/settings") . '" style="color:#e85d27">Email settings</a> · <a href="' . $h($unsub) . '" style="color:#e85d27">Unsubscribe</a></p></div>';
+        try {
+            send_mail($p['email'], $subject, $text, $html, ["List-Unsubscribe: <$unsub>", 'List-Unsubscribe-Post: List-Unsubscribe=One-Click']);
+            $sent++;
+        } catch (Throwable $e) {
+            error_log('DogPic digest: ' . $e->getMessage());
+            break; // mail server trouble: try the rest next time
+        }
+    }
+    return $sent;
+}

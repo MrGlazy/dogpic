@@ -474,3 +474,21 @@ dialog:has(.share-dlg) { width: min(440px, calc(100% - 32px)); }
   .poster { box-shadow: none; margin: 0 auto; max-width: none; width: 100%; padding: 30mm 15mm; page-break-inside: avoid; }
   .poster h2 { font-size: 34pt; }
 }
+
+/* ---------- Can dogs eat it? ---------- */
+.food-emoji { font-size: 3rem; margin: 0; line-height: 1; }
+.verdict { font-size: 1.15rem; padding: 14px 16px; border-radius: 14px; margin: 14px 0; }
+.verdict-label { display: block; font-size: .8rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px; }
+.verdict-no { background: #fde3e3; color: #8a1c1c; }
+.verdict-care { background: #fff1c9; color: #6b4d00; }
+.verdict-yes { background: #e3f6e8; color: #17602d; }
+.food-grid { list-style: none; padding: 0; margin: 8px 0 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.food-tile { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px 12px; border-radius: 12px; text-decoration: none; font-weight: 600; }
+.food-tile small { flex-basis: 100%; font-weight: 500; opacity: .85; }
+.food-tile:hover { filter: brightness(.97); }
+.food-search { display: block; max-width: 420px; margin-top: 10px; }
+.food-note { margin-top: 18px; }
+.feed-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.reply-btn { font-size: .8rem; font-weight: 700; padding: 0; margin-top: 2px; }
+.food-card { display: block; text-decoration: none; color: inherit; }
+.food-card .go { font-weight: 700; color: var(--brand-dark); }

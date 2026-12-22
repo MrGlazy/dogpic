@@ -17,6 +17,7 @@ $isPost = $method === 'POST';
 // After each answer is sent, email waiting notifications (at most once a minute; see notify.php).
 if (is_file(__DIR__ . '/config.php') && $route !== 'ping') {
     register_shutdown_function('run_notification_emails');
+    register_shutdown_function('run_award_job');
 }
 
 const USERNAME_RE = '/^[a-z0-9_]{3,20}$/';
@@ -260,6 +261,7 @@ switch ("$method $route") {
             'avatar' => avatar_url($row['avatar_path']),
             'hasPassword' => (bool) $row['password_hash'],
             'notifyEmail' => (bool) $row['notify_email'],
+            'digestEmail' => (bool) ($row['digest_email'] ?? 1),
             'createdAt' => iso($row['created_at']),
             'isOfficial' => $row['username'] === OFFICIAL,
             'plus' => is_plus($row),
@@ -286,7 +288,12 @@ switch ("$method $route") {
 
     case 'POST me/notify':
         $u = require_user();
-        q('UPDATE users SET notify_email = ? WHERE id = ?', [empty(body()['email']) ? 0 : 1, $u['id']]);
+        if (array_key_exists('email', body())) {
+            q('UPDATE users SET notify_email = ? WHERE id = ?', [empty(body()['email']) ? 0 : 1, $u['id']]);
+        }
+        if (array_key_exists('digest', body())) {
+            q('UPDATE users SET digest_email = ? WHERE id = ?', [empty(body()['digest']) ? 0 : 1, $u['id']]);
+        }
         json_out(['ok' => true]);
 
     // ---------- Notifications (🔔) ----------
@@ -309,8 +316,9 @@ switch ("$method $route") {
     case 'POST unsubscribe':
         $uid = (int) ($_GET['u'] ?? 0);
         $ok = $uid > 0 && hash_equals(unsubscribe_token($uid), (string) ($_GET['t'] ?? ''));
+        $digest = ($_GET['what'] ?? '') === 'digest';
         if ($ok) {
-            q('UPDATE users SET notify_email = 0 WHERE id = ?', [$uid]);
+            q('UPDATE users SET ' . ($digest ? 'digest_email' : 'notify_email') . ' = 0 WHERE id = ?', [$uid]);
         }
         if ($isPost) {
             json_out(['ok' => $ok], $ok ? 200 : 400);
@@ -322,7 +330,7 @@ switch ("$method $route") {
         echo '<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DogPic emails</title>'
             . '<div style="font-family:Arial,sans-serif;max-width:460px;margin:60px auto;padding:24px;text-align:center;color:#2b2118">'
             . '<p style="font-size:48px;margin:0">🐶</p>'
-            . ($ok ? '<h1>You\'re unsubscribed</h1><p>We won\'t email you about likes and comments any more. You can turn them back on in Settings.</p>'
+            . ($ok ? '<h1>You\'re unsubscribed</h1><p>' . ($digest ? 'We won\'t send you the weekly top dogs email any more.' : 'We won\'t email you about likes and comments any more.') . ' You can turn it back on in Settings.</p>'
                    : '<h1>That link didn\'t work</h1><p>You can turn notification emails off in Settings.</p>')
             . '<p><a href="' . $site . '/#/settings" style="color:#e85d27">Open Settings</a> · <a href="' . $site . '/" style="color:#e85d27">Back to DogPic</a></p></div>';
         exit;
@@ -469,6 +477,12 @@ switch ("$method $route") {
         $offset = max(0, min(100000, (int) ($_GET['offset'] ?? 0)));
         $rows = q(POST_SELECT . ' WHERE ' . implode(' AND ', $where) . " ORDER BY $order LIMIT $limit OFFSET $offset", $args)->fetchAll();
         json_out(['posts' => array_map('post_out', $rows)]);
+
+    case 'GET posts/random':
+        // 🎲 "Random pup": any visible photo.
+        $n = (int) q('SELECT COUNT(*) FROM posts WHERE is_hidden = 0')->fetchColumn();
+        $id = $n ? q('SELECT id FROM posts WHERE is_hidden = 0 ORDER BY id LIMIT 1 OFFSET ' . random_int(0, $n - 1))->fetchColumn() : null;
+        json_out(['id' => $id ? (string) $id : null]);
 
     case 'GET post':
         $id = int_in($_GET['id'] ?? '');

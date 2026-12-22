@@ -115,6 +115,17 @@ function install_if_needed(PDO $pdo): void
         $pdo->exec('CREATE TABLE IF NOT EXISTS starter_posts (file VARCHAR(120) NOT NULL PRIMARY KEY, post_id INT UNSIGNED NULL,
                     created_at DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
     }
+    // Weekly "top dogs" email (its own on/off switch in Settings).
+    try {
+        $pdo->query('SELECT digest_email FROM users LIMIT 0');
+    } catch (PDOException $e) {
+        try {
+            $pdo->query('SELECT 1 FROM users LIMIT 0');
+            $pdo->exec('ALTER TABLE users ADD COLUMN digest_email TINYINT(1) NOT NULL DEFAULT 1, ADD COLUMN last_digest_at DATETIME NULL');
+        } catch (PDOException $e2) {
+            // users table not created yet: nothing to add
+        }
+    }
     // Money and community features: site settings, DogPic Plus supporters, contests and follows.
     try {
         $pdo->query('SELECT 1 FROM follows LIMIT 0');

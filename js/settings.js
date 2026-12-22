@@ -1,7 +1,7 @@
 // js/settings.js
 // "Settings" page (#/settings): profile photo, name, bio, username, password, your photos and likes,
 // devices, data download and account deletion. Loaded by app.js only when the page is opened.
-import { $, esc, avatar, toast, resizeImage } from "./utils.js?v=19";
+import { $, esc, avatar, toast, resizeImage } from "./utils.js?v=20";
 
 export async function renderSettingsPage(ctx) {
   const { view, store, loading } = ctx;
@@ -70,6 +70,9 @@ export async function renderSettingsPage(ctx) {
       <label class="switch-row"><input id="notifyEmail" type="checkbox" ${me.notifyEmail ? "checked" : ""}>
         <span>Email me when people love, comment on or mention my photos
           <span class="muted small">At most one email every few hours, and never while you're on DogPic.</span></span></label>
+      ${store.setDigestEmail ? `<label class="switch-row"><input id="digestEmail" type="checkbox" ${me.digestEmail ? "checked" : ""}>
+        <span>Weekly top dogs email
+          <span class="muted small">The week's most-loved dogs, only if you haven't visited for a week.</span></span></label>` : ""}
     </section>
 
     <section class="card settings-card">
@@ -159,6 +162,11 @@ export async function renderSettingsPage(ctx) {
   });
 
   // ---- notification emails
+  $("#digestEmail")?.addEventListener("change", async e => {
+    const on = e.target.checked;
+    try { await store.setDigestEmail(on); toast(on ? "Weekly email on 📬" : "Weekly email off"); }
+    catch (err) { e.target.checked = !on; toast(err.message); }
+  });
   $("#notifyEmail").onchange = async e => {
     const on = e.target.checked;
     try {

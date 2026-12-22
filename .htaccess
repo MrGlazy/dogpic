@@ -19,6 +19,8 @@ RewriteRule ^dog/([0-9]+)(-[a-z0-9-]*)?/?$ dog.php?id=$1 [L,QSA]
 RewriteRule ^breed/([a-z0-9-]+)/?$ breed.php?b=$1 [L,QSA]
 RewriteRule ^breeds/?$ breed.php [L,QSA]
 RewriteRule ^shop/?$ shop.php [L,QSA]
+RewriteRule ^can-dogs-eat/?$ food.php [L,QSA]
+RewriteRule ^can-dogs-eat/([a-z0-9-]+)/?$ food.php?f=$1 [L,QSA]
 RewriteRule ^sitemap\.xml$ sitemap.php [L]
 # Admin dashboard: the app itself, opened at its own address (the server checks you're an admin)
 RewriteRule ^adminaccess/1/?$ index.html [L]

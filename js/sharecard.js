@@ -1,7 +1,7 @@
 // js/sharecard.js
 // "Share picture": draws a ready-to-post image of a dog (photo, name, breed, @owner, dogpic.net)
 // for Instagram/TikTok stories (1080×1920) or posts (1080×1350). Made in the browser; nothing is uploaded.
-import { $, esc, toast, copyText } from "./utils.js?v=19";
+import { $, esc, toast, copyText } from "./utils.js?v=20";
 
 const FONT = `system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif`;
 const SIZES = { story: [1080, 1920], post: [1080, 1350] };

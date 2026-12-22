@@ -21,6 +21,10 @@ It runs on ordinary **Hostinger web hosting** (PHP + MySQL). There's nothing to 
 - **Sponsored contests** (admin page → 🏆 Contests): dates, prize, sponsor; the most-liked entry wins
 - **Money** (admin page → 💰 Money): Amazon affiliate links on `/shop` and breed pages, a "Buy us a treat" donation button, and **⭐ DogPic Plus**, a monthly supporter subscription through Stripe (star badge, no ads, golden profile). Plus stays "coming soon" until the three Stripe keys are in `api/config.php` (see `config.sample.php`).
 - **Printable QR poster** (`#/poster`) for the vet, groomer or dog park
+- **Can dogs eat it?** (`/can-dogs-eat`): 50+ foods with a page each (safe, careful or dangerous), searchable, and in the sitemap
+- **Winner alerts:** yesterday's challenge winner and each contest winner get a 🔔 (and email)
+- **Weekly top dogs email** for people who haven't visited in a week (its own switch in Settings, unsubscribe link)
+- 🎲 **Random pup** button and **Reply** on comments
 
 ## Put it live on Hostinger
 
@@ -98,6 +102,7 @@ Set `backend: "demo"` in `js/config.js`, then run `python3 -m http.server 8000` 
 ## Files
 ```
 index.html                 the app shell
+food.php, food/foods.php   /can-dogs-eat pages and their answers
 shop.php                   /shop: dog gear ideas with Amazon affiliate links
 api/extras.php             Plus (Stripe), contests, follows, money settings
 js/extras.js               Plus, contests and poster pages

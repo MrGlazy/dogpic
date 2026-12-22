@@ -35,7 +35,11 @@ foreach ($posts as $p) {
 $url('/about.html', '2026-12-20');
 $url('/contact.html', '2026-12-20');
 $url('/guides/', '2026-12-20');
-$url('/shop', '2026-12-21');
+$url('/shop', '2026-12-22');
+$url('/can-dogs-eat', '2026-12-22');
+foreach (array_keys(require __DIR__ . '/food/foods.php') as $f) {
+    $url("/can-dogs-eat/$f", '2026-12-22');
+}
 foreach (['dog-photo-tips', 'dog-photo-ideas', 'share-pet-photos-safely'] as $g) {
     $url("/guides/$g.html", '2026-12-20');
 }
