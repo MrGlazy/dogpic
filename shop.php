@@ -34,6 +34,13 @@ $sections = [
         ['Collapsible water bowl', 'collapsible dog water bowl', 'Folds into a pocket for long walks and summer days.'],
         ['LED collar light', 'led dog collar light', 'Makes your dog easy to see on dark evening walks.'],
     ]],
+    ['🍖 Food and treats', 'Dog food is a big decision: what suits your dog depends on age, size and health, so ask your vet if you\'re unsure. These help with treats and mealtimes. Not sure which people foods are safe? See <a href="/can-dogs-eat">Can dogs eat it?</a>', [
+        ['Slow feeder bowl', 'slow feeder dog bowl', 'Slows down dogs who gulp their food, and turns dinner into a little puzzle.'],
+        ['Single-ingredient treats', 'single ingredient dog treats', 'Easy to read labels, and good for dogs with sensitive tummies.'],
+        ['Dental chews', 'dog dental chews', 'Pick the right size for your dog and count them as part of the daily food.'],
+        ['Airtight food container', 'airtight dog food storage container', 'Keeps kibble fresh and out of reach of a clever nose.'],
+        ['Treat jar', 'dog treat jar', 'Keeps treats handy by the door for training on the way out.'],
+    ]],
     ['🧸 Play and enrichment', 'Play keeps dogs happy and tired, and a happy, relaxed dog is the easiest one to photograph.', [
         ['Puzzle feeder', 'dog puzzle feeder', 'Turns mealtime into a brain game. Start with an easy level.'],
         ['Lick mat', 'dog lick mat', 'Calming for many dogs, and handy during grooming or bath time.'],
@@ -68,7 +75,7 @@ page_head(
 <?php foreach ($sections as [$title, $intro, $items]): ?>
   <section class="card shop-section">
     <h2><?= h($title) ?></h2>
-    <p class="muted"><?= h($intro) ?></p>
+    <p class="muted"><?= $intro /* written by us; may contain a link */ ?></p>
     <ul class="shop-list">
     <?php foreach ($items as [$name, $search, $tip]): ?>
       <li>

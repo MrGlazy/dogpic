@@ -1,7 +1,7 @@
 // js/store-api.js
 // LIVE backend: talks to the PHP API in /api on your Hostinger server.
-import { computeStats } from "./badges.js?v=19";
-import { cleanUsername, checkPostInput } from "./store.js?v=19";
+import { computeStats } from "./badges.js?v=20";
+import { cleanUsername, checkPostInput } from "./store.js?v=20";
 
 const TOKEN_KEY = "dp_token";
 
@@ -113,6 +113,8 @@ export function createApiStore(cfg) {
       return posts;
     },
 
+    async randomPostId() { return (await call("posts/random")).id; },
+
     async getPost(id) {
       if (!/^\d+$/.test(String(id))) return null;
       return (await call("post", { params: { id } })).post;
@@ -202,6 +204,7 @@ export function createApiStore(cfg) {
     async exportData() { return (await call("me/export")).export; },
 
     async setNotifyEmail(on) { await call("me/notify", { json: { email: !!on } }); },
+    async setDigestEmail(on) { await call("me/notify", { json: { digest: !!on } }); },
 
     // ---------- Notifications ----------
     unread: 0,

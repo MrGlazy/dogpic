@@ -1,12 +1,12 @@
 // js/app.js
 // DogPic single-page app. Routes live in the URL hash: #/, #/p/12, #/u/name, #/breed/Corgi …
-import { CONFIG } from "./config.js?v=19";
-import { createStore } from "./store.js?v=19";
-import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=19";
-import { $, esc, timeAgo, avatar, sized, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=19";
-import { todayChallenge, challengeFor } from "./challenge.js?v=19";
-import { computeBadges } from "./badges.js?v=19";
-import { adSlot, initAds, setAdFree } from "./ads.js?v=19";
+import { CONFIG } from "./config.js?v=20";
+import { createStore } from "./store.js?v=20";
+import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=20";
+import { $, esc, timeAgo, avatar, sized, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=20";
+import { todayChallenge, challengeFor } from "./challenge.js?v=20";
+import { computeBadges } from "./badges.js?v=20";
+import { adSlot, initAds, setAdFree } from "./ads.js?v=20";
 
 const PAGE_SIZE = 12;
 const view = $("#view");
@@ -216,6 +216,11 @@ async function renderSidebar() {
       <a class="btn primary block" href="#/new">Enter the challenge</a>
     </section>
     <div id="sideContest"></div>
+    <a class="card side-card food-card" href="/can-dogs-eat">
+      <h2>🍽️ Can dogs eat it?</h2>
+      <p class="muted">Chocolate, cheese, bananas, grapes… Quick answers for 50+ foods.</p>
+      <span class="go">Check a food →</span>
+    </a>
     <section class="card side-card support-card">
       <h2>💛 Support DogPic</h2>
       <p class="muted">DogPic is free. Supporters get a ⭐, no ads and a golden profile.</p>
@@ -224,12 +229,12 @@ async function renderSidebar() {
     </section>
     <div id="sideAd"></div>
     <footer class="side-foot">
-      <a href="/breeds">Breeds</a> · <a href="/guides/">Guides</a> · <a href="/shop">Shop</a> · <a href="about.html">About</a> · <a href="contact.html">Contact</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a>
+      <a href="/breeds">Breeds</a> · <a href="/guides/">Guides</a> · <a href="/shop">Shop</a> · <a href="/can-dogs-eat">Can dogs eat…?</a> · <a href="about.html">About</a> · <a href="contact.html">Contact</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a>
       <p>© ${new Date().getFullYear()} DogPic.net</p>
     </footer>`;
   syncSideAd();
   if (store.listContests) {
-    import("./extras.js?v=19").then(m => m.contestStrip(store)).then(html => { const box = $("#sideContest"); if (box) box.innerHTML = html; }).catch(() => {});
+    import("./extras.js?v=20").then(m => m.contestStrip(store)).then(html => { const box = $("#sideContest"); if (box) box.innerHTML = html; }).catch(() => {});
   }
   try {
     const dog = await dogOfTheDay();
@@ -323,7 +328,7 @@ function setLike(btn, on, n) {
 // Share opens the "share picture" maker (story/post image) with a copy-link button.
 async function share(p, heading) {
   try {
-    const { openShareDialog } = await import("./sharecard.js?v=19");
+    const { openShareDialog } = await import("./sharecard.js?v=20");
     await openShareDialog(p, { url: postUrl(p.id), heading });
   } catch {
     const url = postUrl(p.id);
@@ -397,7 +402,8 @@ async function renderFeed({ breed = "", q = "" }) {
       <span>${c.emoji} Today's challenge: <strong>${esc(c.theme)}</strong></span><span class="go">Enter →</span></a>
     <div id="contestStrip"></div>
     <div class="feed-head">
-      <h1>${esc(title)}</h1>
+      <div class="feed-title"><h1>${esc(title)}</h1>
+        ${store.randomPostId && !breed && !q ? `<button id="randomPup" class="btn small" title="Show me a random dog">🎲 Random pup</button>` : ""}</div>
       <div class="chips" aria-label="Filter by breed">
         <a class="chip${!breed ? " on" : ""}" href="#/">All dogs</a>
         ${POPULAR_BREEDS.map(b => `<a class="chip${b === breed ? " on" : ""}" href="#/breed/${enc(b)}">${esc(b)}</a>`).join("")}
@@ -414,12 +420,17 @@ async function renderFeed({ breed = "", q = "" }) {
     <div id="feed" class="feed"></div>
     <div id="feedMore" class="more"></div>`;
   $("#breedSelect").onchange = e => go(e.target.value ? "breed/" + enc(e.target.value) : "");
+  $("#randomPup")?.addEventListener("click", async e => {
+    e.currentTarget.disabled = true;
+    try { const id = await store.randomPostId(); if (id) go("p/" + enc(id)); else toast("No pups yet!"); }
+    catch (err) { toast(err.message); e.currentTarget.disabled = false; }
+  });
   view.querySelectorAll("[data-sort]").forEach(b => {
     b.onclick = () => { sessionStorage.setItem("dp_sort", b.dataset.sort); feedObserver?.disconnect(); renderFeed({ breed, q }); };
   });
   feedState = { t, breed, q, sort, offset: 0, count: 0, done: false, loading: false };
   if (!breed && !q && store.listContests) {
-    import("./extras.js?v=19").then(m => m.contestStrip(store)).then(html => {
+    import("./extras.js?v=20").then(m => m.contestStrip(store)).then(html => {
       if (t === renderId && $("#contestStrip")) $("#contestStrip").innerHTML = html;
     }).catch(() => {});
   }
@@ -544,6 +555,22 @@ function commentItem(c, p) {
   li.innerHTML = `${avatar(c.username, 30, c.avatar)}
     <div class="c-body"><a href="#/u/${enc(c.username)}"><strong>${esc(c.username)}</strong></a>
       <span class="muted small">${timeAgo(c.createdAt)}</span><p>${linkMentions(esc(c.body))}</p></div>`;
+  // "Reply" starts a comment with @their-name (they get a 🔔 for the mention).
+  if (me?.username && c.username !== me.username) {
+    const rep = document.createElement("button");
+    rep.className = "icon-btn reply-btn";
+    rep.textContent = "Reply";
+    rep.setAttribute("aria-label", `Reply to ${c.username}`);
+    rep.onclick = () => {
+      const input = document.querySelector("#commentForm input[name=body]");
+      if (!input) return;
+      const tag = `@${c.username} `;
+      if (!input.value.includes(tag)) input.value = tag + input.value;
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    };
+    li.querySelector(".c-body").append(rep);
+  }
   if (me && (me.id === c.userId || me.id === p.userId)) {
     const del = document.createElement("button");
     del.className = "icon-btn";
@@ -627,7 +654,7 @@ async function renderProfile(username) {
   });
   $("#shareProfile").onclick = () => copyText(`${CONFIG.siteUrl}/#/u/${enc(user.username)}`);
   view.querySelectorAll("[data-follows]").forEach(b => b.onclick = async () => {
-    try { (await import("./extras.js?v=19")).showFollows(pageContext(), user.username, b.dataset.follows); } catch (e) { toast(e.message); }
+    try { (await import("./extras.js?v=20")).showFollows(pageContext(), user.username, b.dataset.follows); } catch (e) { toast(e.message); }
   });
   const fb = $("#followBtn");
   if (fb) fb.onclick = async () => {
@@ -1045,17 +1072,17 @@ function pageContext() {
 }
 
 async function renderSettings() {
-  const { renderSettingsPage } = await import("./settings.js?v=19");
+  const { renderSettingsPage } = await import("./settings.js?v=20");
   return renderSettingsPage(pageContext());
 }
 
 async function extrasPage(name, arg) {
-  const m = await import("./extras.js?v=19");
+  const m = await import("./extras.js?v=20");
   return m[name](pageContext(), arg);
 }
 
 async function renderNotifications() {
-  const { renderNotificationsPage } = await import("./notifications.js?v=19");
+  const { renderNotificationsPage } = await import("./notifications.js?v=20");
   return renderNotificationsPage({ ...pageContext(), showUnread });
 }
 
@@ -1064,7 +1091,7 @@ async function renderAdmin() {
   if (!document.querySelector('meta[name="robots"][content^="noindex"]')) {
     document.head.insertAdjacentHTML("beforeend", '<meta name="robots" content="noindex, nofollow">');
   }
-  const { renderAdminPage } = await import("./admin.js?v=19");
+  const { renderAdminPage } = await import("./admin.js?v=20");
   return renderAdminPage(pageContext());
 }
 

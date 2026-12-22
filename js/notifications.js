@@ -1,6 +1,6 @@
 // js/notifications.js
 // The 🔔 page (#/notifications): who loved, commented on or mentioned you. Opening it marks everything as read.
-import { esc, avatar, timeAgo, toast, sized } from "./utils.js?v=19";
+import { esc, avatar, timeAgo, toast, sized } from "./utils.js?v=20";
 
 const enc = encodeURIComponent;
 
@@ -77,6 +77,7 @@ function item(n) {
     comment: `${who(n.users)} commented on ${dog}:${quote}`,
     mention: `${who(n.users)} mentioned you:${quote}`,
     follow: `${who(n.users)} started following you 🐾`,
+    win: `🏆 ${n.dogName ? dog : "Your dog"}'s photo won! Congratulations from the DogPic team`,
   }[n.type] || `${who(n.users)} interacted with you`;
   const href = n.postId ? `#/p/${enc(n.postId)}` : `#/u/${enc(n.username)}`;
   return `<li class="notif${n.read ? "" : " unread"}">
