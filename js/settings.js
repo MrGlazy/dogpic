@@ -1,7 +1,7 @@
 // js/settings.js
 // "Settings" page (#/settings): profile photo, name, bio, username, password, your photos and likes,
 // devices, data download and account deletion. Loaded by app.js only when the page is opened.
-import { $, esc, avatar, toast, resizeImage } from "./utils.js?v=23";
+import { $, esc, avatar, toast, resizeImage } from "./utils.js?v=24";
 
 export async function renderSettingsPage(ctx) {
   const { view, store, loading } = ctx;
@@ -70,6 +70,9 @@ export async function renderSettingsPage(ctx) {
       <label class="switch-row"><input id="notifyEmail" type="checkbox" ${me.notifyEmail ? "checked" : ""}>
         <span>Email me when people love, comment on or mention my photos
           <span class="muted small">At most one email every few hours, and never while you're on DogPic.</span></span></label>
+      ${store.setFeatureOk ? `<label class="switch-row"><input id="featureOk" type="checkbox" ${me.featureOk ? "checked" : ""}>
+        <span>Let DogPic feature my photos on its social media
+          <span class="muted small">Like the weekly top dogs post on DogPic's Instagram, Facebook or TikTok, always with credit to you. Off unless you turn it on.</span></span></label>` : ""}
       ${store.setDigestEmail ? `<label class="switch-row"><input id="digestEmail" type="checkbox" ${me.digestEmail ? "checked" : ""}>
         <span>Weekly top dogs email
           <span class="muted small">The week's most-loved dogs, only if you haven't visited for a week.</span></span></label>` : ""}
@@ -162,6 +165,11 @@ export async function renderSettingsPage(ctx) {
   });
 
   // ---- notification emails
+  $("#featureOk")?.addEventListener("change", async e => {
+    const on = e.target.checked;
+    try { await store.setFeatureOk(on); toast(on ? "Thanks! Your pups might be featured 🌟" : "We won't feature your photos"); }
+    catch (err) { e.target.checked = !on; toast(err.message); }
+  });
   $("#digestEmail")?.addEventListener("change", async e => {
     const on = e.target.checked;
     try { await store.setDigestEmail(on); toast(on ? "Weekly email on 📬" : "Weekly email off"); }

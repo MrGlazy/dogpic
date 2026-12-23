@@ -115,6 +115,18 @@ function install_if_needed(PDO $pdo): void
         $pdo->exec('CREATE TABLE IF NOT EXISTS starter_posts (file VARCHAR(120) NOT NULL PRIMARY KEY, post_id INT UNSIGNED NULL,
                     created_at DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
     }
+    // Invites: who brought each member to DogPic (from a ?ref=username link).
+    try {
+        $pdo->query('SELECT referred_by FROM users LIMIT 0');
+    } catch (PDOException $e) {
+        try {
+            $pdo->query('SELECT 1 FROM users LIMIT 0');
+            $pdo->exec('ALTER TABLE users ADD COLUMN referred_by INT UNSIGNED NULL, ADD COLUMN invite_notified TINYINT(1) NOT NULL DEFAULT 0,
+                        ADD COLUMN feature_ok TINYINT(1) NOT NULL DEFAULT 0, ADD INDEX user_referrer (referred_by)');
+        } catch (PDOException $e2) {
+            // users table not created yet
+        }
+    }
     // Dog profiles: one row per dog, and each photo points at its dog.
     try {
         $pdo->query('SELECT 1 FROM dogs LIMIT 0');

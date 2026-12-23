@@ -1,11 +1,11 @@
 // js/admin.js
 // Admin dashboard at dogpic.net/adminaccess/1: overview numbers, every user, photo and comment,
 // reports and tools. Only DogPic admins (the emails in api/config.php) get any data: the server checks every request.
-import { $, esc, avatar, toast, timeAgo, sized } from "./utils.js?v=23";
+import { $, esc, avatar, toast, timeAgo, sized } from "./utils.js?v=24";
 
 const TABS = [
   ["overview", "📊 Overview"], ["traffic", "📈 Traffic"], ["users", "👥 Users"], ["photos", "📸 Photos"],
-  ["comments", "💬 Comments"], ["reports", "🚩 Reports"], ["money", "💰 Money"], ["contests", "🏆 Contests"], ["tools", "🧰 Tools"],
+  ["comments", "💬 Comments"], ["reports", "🚩 Reports"], ["money", "💰 Money"], ["contests", "🏆 Contests"], ["social", "📣 Social"], ["tools", "🧰 Tools"],
 ];
 const enc = encodeURIComponent;
 const day = iso => iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—";
@@ -51,7 +51,7 @@ async function showTab() {
   const t = ctx.newRender();
   body.innerHTML = ctx.loading;
   try {
-    await { overview, traffic, users, photos, comments, reports, money, contests, tools }[tab](body, t);
+    await { overview, traffic, users, photos, comments, reports, money, contests, social, tools }[tab](body, t);
   } catch (e) {
     if (ctx.isCurrent(t)) body.innerHTML = ctx.errorBox(e.message || "Something went wrong.");
   }
@@ -426,6 +426,61 @@ async function traffic(body, t) {
     f.scrollIntoView({ behavior: "smooth" });
   });
   await load(true);
+}
+
+// ---------- Social: the weekly "top dogs" picture for DogPic's own social media ----------
+async function social(body, t) {
+  const r = await ctx.store.adminSocial();
+  if (!ctx.isCurrent(t)) return;
+  const { makeWeeklyCard, weeklyCaption } = await import("./sharecard.js?v=24");
+  const posts = r.posts.slice(0, 3);
+  body.innerHTML = `
+    <section class="card">
+      <h2>📣 This week's top dogs picture</h2>
+      <p class="muted">A ready-to-post picture of the week's 3 most-loved dogs, for DogPic's Instagram, Facebook or TikTok.
+        Only photos from members who turned on <em>“Let DogPic feature my photos”</em> in Settings are used
+        (${num(r.optedIn)} member${r.optedIn === 1 ? "" : "s"} so far${r.skipped ? `; ${num(r.skipped)} liked photo${r.skipped === 1 ? "" : "s"} this week left out` : ""}).</p>
+      ${posts.length ? `
+      <div class="seg weekly-format"><button type="button" class="seg-btn" data-f="post" aria-pressed="true">Post (4:5)</button><button type="button" class="seg-btn" data-f="story" aria-pressed="false">Story (9:16)</button></div>
+      <div class="share-preview weekly-preview"><span class="spinner"></span></div>
+      <p><button id="weeklyDownload" class="btn primary" disabled>⬇️ Download picture</button></p>
+      <label>Caption <textarea id="weeklyCaption" rows="9">${esc(weeklyCaption(posts))}</textarea></label>
+      <p><button id="weeklyCopy" class="btn">📋 Copy caption</button></p>
+      <p class="muted small">Tip: post it on Monday, and mention the winners in the app too. The caption leaves out "@" so Instagram doesn't tag strangers with the same names.</p>`
+      : `<p>No liked photos this week from members who agreed to be featured. Ask members to turn it on in Settings, or try again later.</p>`}
+    </section>`;
+  if (!posts.length) return;
+  let format = "post", blob = null;
+  const preview = body.querySelector(".weekly-preview");
+  const dl = $("#weeklyDownload");
+  const draw = async () => {
+    dl.disabled = true;
+    preview.innerHTML = `<span class="spinner"></span>`;
+    try {
+      blob = await makeWeeklyCard(posts, format);
+      const img = new Image();
+      img.alt = "This week's top dogs picture";
+      img.src = URL.createObjectURL(blob);
+      preview.replaceChildren(img);
+      dl.disabled = false;
+    } catch (e) { preview.innerHTML = `<p class="muted">Couldn't draw the picture: ${esc(e.message)}</p>`; }
+  };
+  body.querySelectorAll("[data-f]").forEach(b => b.onclick = () => {
+    format = b.dataset.f;
+    body.querySelectorAll("[data-f]").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+    draw();
+  });
+  dl.onclick = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `dogpic-top-dogs-${new Date().toISOString().slice(0, 10)}-${format}.jpg`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+  $("#weeklyCopy").onclick = async () => {
+    try { await navigator.clipboard.writeText($("#weeklyCaption").value); toast("Caption copied 📋"); } catch { $("#weeklyCaption").select(); }
+  };
+  await draw();
 }
 
 // ---------- Money: affiliate links, donations, DogPic Plus ----------

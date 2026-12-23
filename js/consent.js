@@ -76,6 +76,15 @@
     setTimeout(function () { if (!getChoice() && !googleAsks()) showBar(); }, 1200);
   });
 
+  // ---------- Invite links ----------
+  // dogpic.net/?ref=username: remember who invited this visitor for 30 days, so a sign-up can thank them.
+  try {
+    var ref = new URLSearchParams(location.search).get("ref");
+    if (ref && /^@?[A-Za-z0-9_]{3,20}$/.test(ref) && !localStorage.getItem("dp_token")) {
+      localStorage.setItem("dp_ref", JSON.stringify({ u: ref.replace(/^@/, "").toLowerCase(), t: Date.now() }));
+    }
+  } catch (e) { /* private mode */ }
+
   // ---------- Page views ----------
   var sent = {}, firstView = true;
   window.dpTrack = function (path) {

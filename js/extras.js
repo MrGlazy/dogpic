@@ -1,9 +1,9 @@
 // js/extras.js
 // Pages loaded only when opened: ⭐ DogPic Plus (#/plus), contests (#/contests, #/contest/3)
 // and the printable QR poster (#/poster, #/poster/username).
-import { CONFIG } from "./config.js?v=23";
-import { $, esc, avatar, toast, sized } from "./utils.js?v=23";
-import { adSlot } from "./ads.js?v=23";
+import { CONFIG } from "./config.js?v=24";
+import { $, esc, avatar, toast, sized } from "./utils.js?v=24";
+import { adSlot } from "./ads.js?v=24";
 
 const enc = encodeURIComponent;
 const longDate = d => new Date(d + (d.length === 10 ? "T00:00:00Z" : "")).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -161,7 +161,7 @@ export async function renderPosterPage(ctx, username) {
   document.title = "Printable poster · DogPic";
   const forUser = /^[a-z0-9_]{3,20}$/.test(username || "") ? username : "";
   const url = forUser ? `${CONFIG.siteUrl}/#/u/${enc(forUser)}` : `${CONFIG.siteUrl}/?ref=poster`;
-  const { default: qrcode } = await import("./vendor/qrcode.js?v=23");
+  const { default: qrcode } = await import("./vendor/qrcode.js?v=24");
   const qr = qrcode(0, "M");
   qr.addData(url);
   qr.make();
@@ -260,7 +260,7 @@ export async function renderDogPage(ctx, id) {
     box.hidden = !box.hidden;
     if (!box.hidden) {
       box.scrollIntoView({ behavior: "smooth", block: "start" });
-      try { const { BREEDS } = await import("./breeds.js?v=23"); $("#dogBreedList").innerHTML = BREEDS.map(b => `<option value="${esc(b)}">`).join(""); } catch { /* optional */ }
+      try { const { BREEDS } = await import("./breeds.js?v=24"); $("#dogBreedList").innerHTML = BREEDS.map(b => `<option value="${esc(b)}">`).join(""); } catch { /* optional */ }
     }
   };
   $("#dogCancel").onclick = () => { box.hidden = true; };
@@ -275,4 +275,58 @@ export async function renderDogPage(ctx, id) {
       renderDogPage(ctx, id);
     } catch (err) { toast(err.message); btn.disabled = false; }
   };
+}
+
+// ---------- Invite friends (#/invite) ----------
+export async function renderInvitePage(ctx) {
+  const { view, store, loading } = ctx;
+  const me = ctx.me;
+  if (!me?.username) { ctx.go("login"); return; }
+  const t = ctx.newRender();
+  document.title = "Invite friends · DogPic";
+  view.innerHTML = loading;
+  const [{ count, friends }, { shareButtonsHtml, tagUrl }, { default: qrcode }] = await Promise.all([
+    store.listInvites(), import("./sharecard.js?v=24"), import("./vendor/qrcode.js?v=24"),
+  ]);
+  if (!ctx.isCurrent(t)) return;
+  const link = `${CONFIG.siteUrl}/?ref=${encodeURIComponent(me.username)}`;
+  const qr = qrcode(0, "M");
+  qr.addData(tagUrl(link, "", "qr"));
+  qr.make();
+  const goals = [[1, "🤝", "Friend Finder"], [5, "📣", "Ambassador"]];
+  view.innerHTML = `
+    <section class="card invite-hero">
+      <p class="big-emoji">🤝</p>
+      <h1>Invite your dog-loving friends</h1>
+      <p>Share your link. When a friend joins and posts their first dog, you'll get a 🔔 and move closer to the invite badges.</p>
+      <div class="invite-link"><input id="inviteLink" readonly value="${esc(link)}" aria-label="Your invite link"><button id="copyInvite" class="btn primary">Copy</button></div>
+      ${shareButtonsHtml(link, "Come and share your dog on DogPic 🐶 It's free!", "", "")}
+      ${navigator.share ? `<p><button id="nativeShare" class="btn">📤 More ways to share</button></p>` : ""}
+    </section>
+    <section class="card">
+      <h2>Your invite badges</h2>
+      <div class="badges">${goals.map(([goal, emoji, name]) => `
+        <div class="badge${count >= goal ? " earned" : ""}"><span class="b-emoji" aria-hidden="true">${emoji}</span><strong>${name}</strong>
+          <span class="muted small">${goal === 1 ? "1 friend shares their dog" : `${goal} friends share their dogs`}</span>
+          ${count >= goal ? `<span class="small got">Unlocked</span>` : `<span class="bar"><span style="width:${Math.round(count / goal * 100)}%"></span></span><span class="muted small">${count} / ${goal}</span>`}</div>`).join("")}</div>
+    </section>
+    <section class="card">
+      <h2>Friends who joined <span class="muted">${friends.length}</span></h2>
+      ${friends.length ? `<ul class="invite-friends">${friends.map(f => `<li><a href="#/u/${encodeURIComponent(f.username)}">${avatar(f.username, 32, f.avatar)} @${esc(f.username)}</a>
+        <span class="muted small">${f.posted ? "🐾 shared a dog" : "joined, no dog yet"}</span></li>`).join("")}</ul>`
+        : `<p class="muted">Nobody yet. Send your link to a friend with a dog!</p>`}
+    </section>
+    <section class="card invite-qr">
+      <h2>In person?</h2>
+      <p class="muted small">Let a friend scan this with their phone camera at the park.</p>
+      ${qr.createSvgTag({ cellSize: 6, margin: 2, scalable: true }).replace("<svg ", '<svg role="img" aria-label="QR code for your invite link" ')}
+      <p><a class="btn small" href="#/poster/${encodeURIComponent(me.username)}">📄 Print a poster</a></p>
+    </section>`;
+  $("#copyInvite").onclick = async () => {
+    try { await navigator.clipboard.writeText(tagUrl(link, "", "link")); toast("Invite link copied 📋"); }
+    catch { $("#inviteLink").select(); }
+  };
+  $("#nativeShare")?.addEventListener("click", async () => {
+    try { await navigator.share({ title: "DogPic", text: "Come and share your dog on DogPic 🐶", url: tagUrl(link, "", "share") }); } catch { /* cancelled */ }
+  });
 }

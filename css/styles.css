@@ -384,6 +384,7 @@ img.avatar { object-fit: cover; background: #eee; }
 .notif a { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 12px; color: inherit; text-decoration: none; }
 .notif a:hover { background: #fff7ef; }
 .notif.unread a { background: var(--brand-soft); }
+.notif.unread .muted { color: #6b5a4c; }
 .notif-text { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.4; }
 .notif-text > .small { display: block; margin-top: 2px; }
 .notif-quote { color: var(--muted); }
@@ -553,3 +554,20 @@ dialog:has(.share-dlg) { width: min(440px, calc(100% - 32px)); }
 .dog-link:hover { text-decoration: underline; }
 h1.post-title { font-size: 1.05rem; margin: 0; line-height: 1.5; letter-spacing: 0; }
 #dropText .muted { color: #6b5a4c; }
+
+/* ---------- Sharing and invites ---------- */
+.share-apps { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.share-apps .btn { text-decoration: none; }
+.share-or { margin: 4px 0 8px; }
+.invite-hero { text-align: center; }
+.invite-hero .share-apps { justify-content: center; }
+.invite-link { display: flex; gap: 8px; max-width: 520px; margin: 14px auto; }
+.invite-link input { flex: 1; min-width: 0; padding: .6em .9em; border: 1px solid var(--line); border-radius: 12px; font: inherit; background: #fff; }
+.invite-friends { list-style: none; padding: 0; margin: 0; }
+.invite-friends li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+.invite-friends a { display: flex; align-items: center; gap: 8px; text-decoration: none; color: inherit; font-weight: 600; }
+.invite-qr { text-align: center; }
+.invite-qr svg { width: 180px; height: 180px; }
+.weekly-preview img { max-width: 360px; width: 100%; border-radius: 12px; box-shadow: 0 6px 24px rgba(60,30,10,.2); }
+.weekly-format { margin: 10px 0; display: flex; gap: 6px; }
+#weeklyCaption { width: 100%; font: inherit; padding: .6em; border: 1px solid var(--line); border-radius: 12px; }

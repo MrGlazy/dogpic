@@ -16,6 +16,8 @@ export const BADGES = [
   { id: "challenge1", emoji: "🎯", name: "Challenger", desc: "Enter a daily challenge", stat: "challenges", goal: 1 },
   { id: "challenge10", emoji: "🥇", name: "Challenge Champ", desc: "Enter 10 daily challenges", stat: "challenges", goal: 10 },
   { id: "breeds3", emoji: "🌍", name: "Breed Explorer", desc: "Post 3 different breeds", stat: "breeds", goal: 3 },
+  { id: "invite1", emoji: "🤝", name: "Friend Finder", desc: "Invite a friend who shares their dog", stat: "invites", goal: 1 },
+  { id: "invite5", emoji: "📣", name: "Ambassador", desc: "Invite 5 friends who share their dogs", stat: "invites", goal: 5 },
 ];
 
 function longestRun(dayKeys) {
@@ -30,7 +32,7 @@ function longestRun(dayKeys) {
 }
 
 // posts: [{ createdAt, likes, challengeDate, breed }]
-export function computeStats(posts, commentCount) {
+export function computeStats(posts, commentCount, invites = 0) {
   return {
     posts: posts.length,
     likes: posts.reduce((n, p) => n + (p.likes || 0), 0),
@@ -38,6 +40,7 @@ export function computeStats(posts, commentCount) {
     bestStreak: longestRun(posts.map(p => String(p.createdAt).slice(0, 10))),
     challenges: new Set(posts.filter(p => p.challengeDate).map(p => p.challengeDate)).size,
     breeds: new Set(posts.map(p => p.breed)).size,
+    invites: invites || 0,
   };
 }
 
