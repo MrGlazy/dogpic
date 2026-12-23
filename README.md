@@ -25,6 +25,7 @@ It runs on ordinary **Hostinger web hosting** (PHP + MySQL). There's nothing to 
 - **Winner alerts:** yesterday's challenge winner and each contest winner get a 🔔 (and email)
 - **Weekly top dogs email** for people who haven't visited in a week (its own switch in Settings, unsubscribe link)
 - 🎲 **Random pup** button and **Reply** on comments
+- **🐶 Dog profiles:** every dog gets its own page (`#/d/ID` in the app, `/dogs/ID-name-breed` for Google) with all its photos, breed, age, birthday and a short bio the owner can edit. Photos are linked to dogs by name automatically, owners pick their dog when posting, and owners get a 🎂 reminder on their dog's birthday (`api/dogs.php`)
 - **📈 Traffic tab** on the admin page: visitors, page views, people on the site now, top pages, where visitors come from, devices, browsers, languages, busiest hours, most active IP addresses and a searchable log of recent visits. Robots aren't counted; IP addresses are deleted after 30 days, everything else after 90 (`api/analytics.php`)
 - **🍪 Cookie banner** for visitors in Europe, wired to Google Consent Mode (`js/consent.js`). If you turn on Google's own consent message in AdSense, it takes over and this banner stays hidden
 - **Guides:** 12 articles in `guides/` (photo tips, safety, Christmas, fireworks, heatstroke, exercise, puppy biting, body language, teeth, new puppy checklist)

@@ -1,9 +1,9 @@
 // js/extras.js
 // Pages loaded only when opened: ⭐ DogPic Plus (#/plus), contests (#/contests, #/contest/3)
 // and the printable QR poster (#/poster, #/poster/username).
-import { CONFIG } from "./config.js?v=21";
-import { $, esc, avatar, toast } from "./utils.js?v=21";
-import { adSlot } from "./ads.js?v=21";
+import { CONFIG } from "./config.js?v=22";
+import { $, esc, avatar, toast, sized } from "./utils.js?v=22";
+import { adSlot } from "./ads.js?v=22";
 
 const enc = encodeURIComponent;
 const longDate = d => new Date(d + (d.length === 10 ? "T00:00:00Z" : "")).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -161,7 +161,7 @@ export async function renderPosterPage(ctx, username) {
   document.title = "Printable poster · DogPic";
   const forUser = /^[a-z0-9_]{3,20}$/.test(username || "") ? username : "";
   const url = forUser ? `${CONFIG.siteUrl}/#/u/${enc(forUser)}` : `${CONFIG.siteUrl}/?ref=poster`;
-  const { default: qrcode } = await import("./vendor/qrcode.js?v=21");
+  const { default: qrcode } = await import("./vendor/qrcode.js?v=22");
   const qr = qrcode(0, "M");
   qr.addData(url);
   qr.make();
@@ -200,4 +200,79 @@ export async function showFollows(ctx, username, type) {
   const done = ctx.ask({ title, html, actions: [{ label: "Close", value: "" }] });
   d.querySelectorAll(".follow-list a").forEach(a => a.addEventListener("click", () => d.close()));
   await done;
+}
+
+// ---------- Dog profile (#/d/ID) ----------
+export async function renderDogPage(ctx, id) {
+  const { view, store, loading } = ctx;
+  const t = ctx.newRender();
+  view.innerHTML = loading;
+  const res = await store.getDog(id);
+  if (!ctx.isCurrent(t)) return;
+  if (!res?.dog) { view.innerHTML = ctx.errorBox("We couldn't find that dog."); return; }
+  const { dog, posts, canEdit } = res;
+  document.title = `${dog.name} the ${dog.breed} · DogPic`;
+  const sexWord = dog.sex === "girl" ? "♀ Girl" : dog.sex === "boy" ? "♂ Boy" : "";
+  const bday = dog.birthday ? new Date(dog.birthday + "T00:00:00Z").toLocaleDateString(undefined, { day: "numeric", month: "long", timeZone: "UTC" }) : "";
+  const isBirthday = dog.birthday && dog.birthday.slice(5) === new Date().toISOString().slice(5, 10);
+  view.innerHTML = `
+    <section class="card dog-head">
+      ${dog.cover ? `<img class="dog-cover" src="${esc(sized(dog.cover, 400))}" alt="${esc(dog.name)}">` : `<span class="dog-cover dog-card-blank">🐶</span>`}
+      <div class="dh-main">
+        <h1>${esc(dog.name)}${isBirthday ? " 🎂" : ""}</h1>
+        <p><a class="tag" href="#/breed/${encodeURIComponent(dog.breed)}">${esc(dog.breed)}</a>
+          ${sexWord ? `<span class="muted">${sexWord}</span>` : ""}
+          ${dog.birthday ? `<span class="muted"> · ${esc(ctx.dogAge(dog.birthday))} · 🎂 ${esc(bday)}</span>` : ""}</p>
+        ${isBirthday ? `<p class="dog-bday">🎉 It's ${esc(dog.name)}'s birthday today!</p>` : ""}
+        ${dog.bio ? `<p class="ph-bio">${esc(dog.bio)}</p>` : ""}
+        <p class="muted">with <a href="#/u/${encodeURIComponent(dog.owner.username)}">${avatar(dog.owner.username, 22, dog.owner.avatar)} @${esc(dog.owner.username)}</a>
+          · ${dog.photos} photo${dog.photos === 1 ? "" : "s"} · ❤️ ${dog.likes}</p>
+      </div>
+      <div class="ph-actions">
+        <button id="shareDog" class="btn small">📤 Share</button>
+        ${canEdit ? `<a class="btn small primary" href="#/new?dog=${encodeURIComponent(dog.id)}">📸 Add a photo</a>
+          <button id="editDog" class="btn small">✏️ Edit</button>` : ""}
+      </div>
+    </section>
+    ${canEdit ? `<section class="card form-card" id="dogEdit" hidden>
+      <h2>Edit ${esc(dog.name)}'s profile</h2>
+      <form id="dogForm">
+        <label>Name<input name="name" maxlength="40" required value="${esc(dog.name)}"></label>
+        <label>Breed<input name="breed" list="dogBreedList" maxlength="60" required value="${esc(dog.breed)}"></label>
+        <datalist id="dogBreedList"></datalist>
+        <label>Birthday <span class="muted">(optional; we'll remind you on the day 🎂)</span><input name="birthday" type="date" max="${new Date().toISOString().slice(0, 10)}" min="1990-01-01" value="${esc(dog.birthday || "")}"></label>
+        <label>Girl or boy? <select name="sex"><option value="">Rather not say</option>
+          <option value="girl"${dog.sex === "girl" ? " selected" : ""}>Girl</option><option value="boy"${dog.sex === "boy" ? " selected" : ""}>Boy</option></select></label>
+        <label>About ${esc(dog.name)} <span class="muted">(optional)</span><textarea name="bio" maxlength="300" rows="3" placeholder="Favourite toy, best trick, funniest habit…">${esc(dog.bio)}</textarea></label>
+        <p class="muted small">Changing the name or breed updates all of ${esc(dog.name)}'s photos.</p>
+        <button class="btn primary">Save</button> <button type="button" class="btn ghost" id="dogCancel">Cancel</button>
+      </form></section>` : ""}
+    <h2>Photos of ${esc(dog.name)}</h2>
+    <div class="grid">${posts.length ? ctx.thumbGrid(posts) : `<p class="muted">No photos yet.</p>`}</div>`;
+  $("#shareDog").onclick = async () => {
+    const url = `${CONFIG.siteUrl}/dogs/${encodeURIComponent(dog.id)}`;
+    if (navigator.share) { try { await navigator.share({ title: `${dog.name} the ${dog.breed}`, text: `Meet ${dog.name} on DogPic 🐶`, url }); } catch { /* cancelled */ } return; }
+    try { await navigator.clipboard.writeText(url); toast("Link copied 📋"); } catch { toast(url); }
+  };
+  if (!canEdit) return;
+  const box = $("#dogEdit");
+  $("#editDog").onclick = async () => {
+    box.hidden = !box.hidden;
+    if (!box.hidden) {
+      box.scrollIntoView({ behavior: "smooth", block: "start" });
+      try { const { BREEDS } = await import("./breeds.js?v=22"); $("#dogBreedList").innerHTML = BREEDS.map(b => `<option value="${esc(b)}">`).join(""); } catch { /* optional */ }
+    }
+  };
+  $("#dogCancel").onclick = () => { box.hidden = true; };
+  $("#dogForm").onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target;
+    const btn = f.querySelector(".primary");
+    btn.disabled = true;
+    try {
+      await store.updateDog({ id: dog.id, name: f.name.value.trim(), breed: f.breed.value.trim(), birthday: f.birthday.value, sex: f.sex.value, bio: f.bio.value.trim() });
+      toast("Saved 🐾");
+      renderDogPage(ctx, id);
+    } catch (err) { toast(err.message); btn.disabled = false; }
+  };
 }

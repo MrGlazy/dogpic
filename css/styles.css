@@ -532,3 +532,20 @@ dialog:has(.share-dlg) { width: min(440px, calc(100% - 32px)); }
 .breed-facts div { background: var(--bg, #fff7f0); border-radius: 12px; padding: 10px; }
 .breed-facts dt { font-size: .78rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
 .breed-facts dd { margin: 2px 0 0; font-weight: 700; }
+
+/* ---------- Dog profiles ---------- */
+.dog-head { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+.dog-cover { width: 110px; height: 110px; border-radius: 50%; object-fit: cover; flex: none; border: 4px solid var(--brand); }
+.dh-main { flex: 1 1 240px; }
+.dh-main h1 { margin: 0 0 4px; }
+.dh-main a img { vertical-align: middle; }
+.dog-bday { background: #fff3c4; border-radius: 12px; padding: 6px 10px; font-weight: 700; display: inline-block; }
+.dog-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; margin-bottom: 18px; }
+.dog-card { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 14px 10px; text-decoration: none; color: inherit; }
+.dog-card img, .dog-card-blank { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; margin-bottom: 6px; }
+.dog-card-blank { display: grid; place-items: center; background: var(--line); font-size: 2.4rem; }
+.dog-card:hover { outline: 2px solid var(--brand); }
+.dog-pick { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 6px; }
+.dog-pick .chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.dog-link { color: inherit; text-decoration: none; }
+.dog-link:hover { text-decoration: underline; }

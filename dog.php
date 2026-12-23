@@ -118,9 +118,9 @@ page_head($title, $desc, $path, $img, $ld);
   <section class="more-breed">
     <h2>More dog photos</h2>
     <?= dog_grid($more) ?>
-    <p><a href="<?= h(breed_path($breed)) ?>">See all <?= h($breed) ?> photos →</a> · <a href="/u/<?= h(rawurlencode($p['username'])) ?>">More from @<?= h($p['username']) ?> →</a> · <a href="/top">Top dogs →</a></p>
   </section>
   <?php endif; ?>
+  <p class="seo-links"><a href="<?= h(breed_path($breed)) ?>">See all <?= h($breed) ?> photos →</a> · <?= !empty($p['dog_id']) ? '<a href="' . h(dog_profile_path(['id' => $p['dog_id'], 'name' => $p['dog_name'], 'breed' => $p['breed']])) . '">All photos of ' . h($p['dog_name']) . ' →</a> · ' : '' ?><a href="/u/<?= h(rawurlencode($p['username'])) ?>">More from @<?= h($p['username']) ?> →</a> · <a href="/top">Top dogs →</a></p>
 </main>
 <?php
 page_foot();

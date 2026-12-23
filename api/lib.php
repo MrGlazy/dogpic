@@ -115,6 +115,35 @@ function install_if_needed(PDO $pdo): void
         $pdo->exec('CREATE TABLE IF NOT EXISTS starter_posts (file VARCHAR(120) NOT NULL PRIMARY KEY, post_id INT UNSIGNED NULL,
                     created_at DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
     }
+    // Dog profiles: one row per dog, and each photo points at its dog.
+    try {
+        $pdo->query('SELECT 1 FROM dogs LIMIT 0');
+    } catch (PDOException $e) {
+        try {
+            $pdo->query('SELECT 1 FROM posts LIMIT 0');
+            $pdo->exec('CREATE TABLE IF NOT EXISTS dogs (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  user_id INT UNSIGNED NOT NULL,
+  name VARCHAR(40) NOT NULL,
+  breed VARCHAR(60) NOT NULL,
+  birthday DATE NULL,
+  sex VARCHAR(4) NULL,
+  bio VARCHAR(300) NULL,
+  created_at DATETIME NOT NULL,
+  UNIQUE KEY dog_owner_name (user_id, name),
+  INDEX dog_birthday (birthday),
+  CONSTRAINT dog_owner FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+            try {
+                $pdo->query('SELECT dog_id FROM posts LIMIT 0');
+            } catch (PDOException $e3) {
+                $pdo->exec('ALTER TABLE posts ADD COLUMN dog_id INT UNSIGNED NULL, ADD INDEX post_dog (dog_id)');
+            }
+            dogs_backfill($pdo);
+        } catch (PDOException $e2) {
+            // posts table not created yet: the dogs table is made on a later request
+        }
+    }
     // Visitor statistics for the admin page's Traffic tab.
     try {
         $pdo->query('SELECT 1 FROM pageviews LIMIT 0');
@@ -476,6 +505,24 @@ function image_url(string $path): string
     return 'uploads/' . $path;
 }
 
+// Gives every photo without a dog its dog (one per owner and name), creating dogs as needed.
+function dogs_backfill(PDO $pdo, ?int $userId = null): void
+{
+    $only = $userId ? ' AND p.user_id = ' . (int) $userId : '';
+    $pdo->exec("INSERT IGNORE INTO dogs (user_id, name, breed, created_at)
+                SELECT p.user_id, p.dog_name, SUBSTRING_INDEX(GROUP_CONCAT(p.breed ORDER BY p.id DESC SEPARATOR '\\n'), '\\n', 1), MIN(p.created_at)
+                FROM posts p WHERE p.dog_id IS NULL$only GROUP BY p.user_id, p.dog_name");
+    $pdo->exec("UPDATE posts p JOIN dogs d ON d.user_id = p.user_id AND d.name = p.dog_name SET p.dog_id = d.id WHERE p.dog_id IS NULL$only");
+}
+
+// The dog a new photo belongs to: the owner's dog with that name, or a new one.
+function dog_for(int $userId, string $name, string $breed): int
+{
+    q('INSERT INTO dogs (user_id, name, breed, created_at) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)',
+        [$userId, $name, $breed, now()]);
+    return (int) db()->lastInsertId();
+}
+
 function post_out(array $r): array
 {
     return [
@@ -485,6 +532,7 @@ function post_out(array $r): array
         'avatar' => avatar_url($r['avatar_path'] ?? null),
         'image' => image_url($r['image_path']),
         'dogName' => $r['dog_name'],
+        'dogId' => !empty($r['dog_id']) ? (string) $r['dog_id'] : null,
         'breed' => $r['breed'],
         'caption' => $r['caption'],
         'challengeDate' => $r['challenge_date'],

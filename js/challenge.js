@@ -1,6 +1,6 @@
 // js/challenge.js
 // A new photo theme every day (UTC). Gives people a reason to come back and post daily.
-import { dayKey } from "./utils.js?v=21";
+import { dayKey } from "./utils.js?v=22";
 
 const THEMES = [
   ["😴", "Nap time", "Catch your dog in their deepest sleep."],

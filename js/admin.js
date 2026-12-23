@@ -1,7 +1,7 @@
 // js/admin.js
 // Admin dashboard at dogpic.net/adminaccess/1: overview numbers, every user, photo and comment,
 // reports and tools. Only DogPic admins (the emails in api/config.php) get any data: the server checks every request.
-import { $, esc, avatar, toast, timeAgo, sized } from "./utils.js?v=21";
+import { $, esc, avatar, toast, timeAgo, sized } from "./utils.js?v=22";
 
 const TABS = [
   ["overview", "📊 Overview"], ["traffic", "📈 Traffic"], ["users", "👥 Users"], ["photos", "📸 Photos"],

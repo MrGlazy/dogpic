@@ -12,6 +12,9 @@ function indexnow_post(array $row): void
 {
     require_once dirname(__DIR__) . '/seo.php';
     $paths = [dog_path($row), breed_path((string) $row['breed']), '/top', '/'];
+    if (!empty($row['dog_id']) && ($dog = q('SELECT id, name, breed FROM dogs WHERE id = ?', [$row['dog_id']])->fetch())) {
+        $paths[] = dog_profile_path($dog);
+    }
     if (!empty($row['username'])) {
         $paths[] = '/u/' . $row['username'];
     }

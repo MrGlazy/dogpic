@@ -443,6 +443,12 @@ function run_award_job(): void
         if (!$official) {
             return;
         }
+        if (function_exists('dogs_backfill')) {
+            dogs_backfill(db()); // safety net: any photo without its dog gets one
+        }
+        if (function_exists('dog_birthdays')) {
+            dog_birthdays($official);
+        }
         // Each award is claimed once (a row in app_state), so nobody is told twice.
         $claim = fn (string $key) => q('INSERT IGNORE INTO app_state (k, v) VALUES (?, ?)', [$key, now()])->rowCount() > 0;
         $yesterday = gmdate('Y-m-d', time() - 86400);
