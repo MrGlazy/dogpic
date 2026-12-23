@@ -55,6 +55,15 @@ foreach (array_keys(require __DIR__ . '/data/breeds.php') as $b) {
         $url(breed_path($b), '2026-12-23');
     }
 }
+// Each dog's page, for dogs with at least one photo.
+try {
+    foreach (q('SELECT d.id, d.name, d.breed, MAX(p.created_at) last FROM dogs d JOIN posts p ON p.dog_id = d.id AND p.is_hidden = 0
+                JOIN users u ON u.id = d.user_id AND u.is_banned = 0 GROUP BY d.id ORDER BY last DESC LIMIT 20000')->fetchAll() as $d) {
+        $url(dog_profile_path($d), gmdate('Y-m-d', strtotime($d['last'] . ' UTC')));
+    }
+} catch (Throwable $e) {
+    // the sitemap still works without dog pages
+}
 // Dog owners' profiles, for everyone with at least one photo.
 try {
     foreach (q('SELECT u.username, MAX(p.created_at) last FROM users u JOIN posts p ON p.user_id = u.id AND p.is_hidden = 0

@@ -82,6 +82,11 @@ if ($view === 'user') {
       <?php if ($breeds): ?><p class="small">Breeds: <?= implode(', ', array_map(fn ($b) => '<a href="' . h(breed_path($b)) . '">' . h($b) . '</a>', $breeds)) ?></p><?php endif; ?>
     </div>
   </section>
+  <?php
+  $ownDogs = $official ? [] : q('SELECT d.id, d.name, d.breed FROM dogs d WHERE d.user_id = ? AND EXISTS (SELECT 1 FROM posts p WHERE p.dog_id = d.id AND p.is_hidden = 0) ORDER BY d.id', [$user['id']])->fetchAll();
+  if ($ownDogs): ?>
+  <p class="breed-links"><strong><?= count($ownDogs) === 1 ? 'Dog' : 'Dogs' ?>:</strong> <?= implode(' · ', array_map(fn ($d) => '<a href="' . h(dog_profile_path($d)) . '">' . h($d['name']) . '</a> <span class="muted small">' . h($d['breed']) . '</span>', $ownDogs)) ?></p>
+  <?php endif; ?>
   <?php if ($posts): ?>
   <h2><?= h($official ? 'Photos' : ($dogs ? 'Photos of ' . implode(', ', array_slice($dogs, 0, 4)) : 'Photos')) ?></h2>
   <?= owner_grid($posts, true) ?>
@@ -89,6 +94,64 @@ if ($view === 'user') {
   <section class="card center"><p class="muted">No photos yet.</p></section>
   <?php endif; ?>
   <p class="seo-cta-row"><a class="btn primary" href="/#/u/<?= h(rawurlencode($user['username'])) ?>">Follow @<?= h($user['username']) ?> on DogPic</a> <a class="btn" href="/top">Top dogs</a></p>
+</main>
+<?php
+    page_foot();
+    exit;
+}
+
+// ---------- /dogs/<id>-<name>-<breed> ----------
+if ($view === 'dog') {
+    $dog = q('SELECT d.*, u.username FROM dogs d JOIN users u ON u.id = d.user_id WHERE d.id = ? AND u.is_banned = 0', [(int) ($_GET['id'] ?? 0)])->fetch();
+    if (!$dog) {
+        not_found_page();
+    }
+    $path = dog_profile_path($dog);
+    if (strtok((string) ($_SERVER['REQUEST_URI'] ?? ''), '?') !== $path && str_starts_with((string) ($_SERVER['REQUEST_URI'] ?? ''), '/dogs/')) {
+        header('Location: ' . site() . $path, true, 301); // one address per dog, even after a rename
+        exit;
+    }
+    $posts = q(PAGE_POSTS . ' WHERE p.dog_id = ? AND p.is_hidden = 0 ORDER BY p.like_count DESC, p.id DESC LIMIT 60', [$dog['id']])->fetchAll();
+    $likes = array_sum(array_map(fn ($p) => (int) $p['like_count'], $posts));
+    $name = $dog['name'];
+    $breed = $dog['breed'];
+    $age = '';
+    if ($dog['birthday']) {
+        $diff = (new DateTime($dog['birthday'], new DateTimeZone('UTC')))->diff(new DateTime('now', new DateTimeZone('UTC')));
+        $age = $diff->y >= 1 ? $diff->y . ' year' . ($diff->y === 1 ? '' : 's') . ' old'
+            : max(0, $diff->m) . ' month' . ($diff->m === 1 ? '' : 's') . ' old';
+    }
+    $he = $dog['sex'] === 'girl' ? 'She' : ($dog['sex'] === 'boy' ? 'He' : 'They');
+    $title = "$name the $breed · " . count($posts) . ' ' . (count($posts) === 1 ? 'photo' : 'photos') . ' on DogPic';
+    $desc = $dog['bio'] ? mb_substr("$name the $breed: " . $dog['bio'], 0, 155)
+        : "Meet $name, a " . ($age ? "$age " : '') . "$breed shared by @{$dog['username']} on DogPic. See all of $name's photos" . ($likes ? " ($likes likes)" : '') . '.';
+    $crumbs = [['DogPic', '/'], ['@' . $dog['username'], '/u/' . $dog['username']], [$name, $path]];
+    $ld = [
+        '@context' => 'https://schema.org', '@type' => 'ImageGallery',
+        'name' => "Photos of $name the $breed", 'url' => site() . $path, 'description' => $desc,
+        'author' => ['@type' => 'Person', 'name' => '@' . $dog['username'], 'url' => site() . '/u/' . $dog['username']],
+        'associatedMedia' => array_map(fn ($p) => ['@type' => 'ImageObject', 'contentUrl' => site() . '/uploads/' . $p['image_path'], 'url' => site() . dog_path($p)], array_slice($posts, 0, 20)),
+    ];
+    page_head($title, $desc, $path, $posts ? site() . '/uploads/t/800/' . $posts[0]['image_path'] : null, [breadcrumbs($crumbs), $ld], !$posts);
+    ?>
+<main class="seo-main">
+  <?= breadcrumb_html($crumbs) ?>
+  <section class="card seo-profile">
+    <?php if ($posts): ?><img class="seo-avatar" src="/uploads/t/400/<?= h($posts[0]['image_path']) ?>" alt="<?= h($name) ?>" width="84" height="84"><?php else: ?><span class="seo-avatar seo-avatar-blank">🐶</span><?php endif; ?>
+    <div>
+      <h1><?= h($name) ?> <span class="muted">the <a href="<?= h(breed_path($breed)) ?>"><?= h($breed) ?></a></span></h1>
+      <p class="muted"><?= $dog['sex'] === 'girl' ? '♀ Girl · ' : ($dog['sex'] === 'boy' ? '♂ Boy · ' : '') ?><?= $age ? h($age) . ' · 🎂 ' . h(gmdate('j F', strtotime($dog['birthday']))) . ' · ' : '' ?>with <a href="/u/<?= h(rawurlencode($dog['username'])) ?>">@<?= h($dog['username']) ?></a></p>
+      <?php if ($dog['bio']): ?><p><?= nl2br(h($dog['bio'])) ?></p><?php endif; ?>
+      <p class="seo-stats"><strong><?= count($posts) ?></strong> <?= count($posts) === 1 ? 'photo' : 'photos' ?> · <strong><?= $likes ?></strong> likes</p>
+    </div>
+  </section>
+  <?php if ($posts): ?>
+  <h2>Photos of <?= h($name) ?></h2>
+  <?= owner_grid($posts, true) ?>
+  <?php else: ?>
+  <section class="card center"><p class="muted">No photos of <?= h($name) ?> yet.</p></section>
+  <?php endif; ?>
+  <p class="seo-cta-row"><a class="btn primary" href="/#/d/<?= (int) $dog['id'] ?>">❤️ Like <?= h($name) ?>'s photos</a> <a class="btn" href="<?= h(breed_path($breed)) ?>">More <?= h($breed) ?> dogs</a></p>
 </main>
 <?php
     page_foot();

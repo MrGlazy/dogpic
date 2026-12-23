@@ -6,6 +6,7 @@ require __DIR__ . '/notify.php';
 require __DIR__ . '/extras.php';
 require __DIR__ . '/analytics.php';
 require __DIR__ . '/indexnow.php';
+require __DIR__ . '/dogs.php';
 
 set_exception_handler(function (Throwable $e) {
     error_log('DogPic API: ' . $e);
@@ -32,6 +33,7 @@ const POST_SELECT = 'SELECT p.*, u.username, u.avatar_path, u.plus_until, ct.tit
 // Money, contest and follow routes live in extras.php.
 extras_route("$method $route");
 analytics_route("$method $route");
+dogs_route("$method $route");
 
 switch ("$method $route") {
 
@@ -506,8 +508,11 @@ switch ("$method $route") {
         $challenge = !empty($src['challenge']) && $src['challenge'] !== 'false' ? gmdate('Y-m-d') : null;
         $contest = contest_for_new_post($src['contestId'] ?? null);
         $path = save_upload($_FILES['photo'] ?? []);
-        q('INSERT INTO posts (user_id, image_path, dog_name, breed, caption, challenge_date, contest_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            [$u['id'], $path, $dogName, $breed, $caption, $challenge, $contest, now()]);
+        $dogId = dog_for((int) $u['id'], $dogName, $breed);
+        // Use the dog's name as first written (so "rex" and "Rex" stay one dog with one spelling).
+        $dogName = (string) q('SELECT name FROM dogs WHERE id = ?', [$dogId])->fetchColumn() ?: $dogName;
+        q('INSERT INTO posts (user_id, image_path, dog_name, breed, caption, challenge_date, contest_id, dog_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [$u['id'], $path, $dogName, $breed, $caption, $challenge, $contest, $dogId, now()]);
         $row = q(POST_SELECT . ' WHERE p.id = ?', [db()->lastInsertId()])->fetch();
         indexnow_post($row);
         json_out(['post' => post_out($row)]);
@@ -954,6 +959,9 @@ function starter_locked(array $dogs, bool $quiet): int
              gmdate('Y-m-d H:i:s', time() - (count($todo) - $i) * 180)]);
         q('INSERT INTO starter_posts (file, post_id, created_at) VALUES (?, ?, ?)', [$d['file'], (int) db()->lastInsertId(), now()]);
         $added++;
+    }
+    if ($added) {
+        dogs_backfill(db(), (int) $official['id']);
     }
     return $added;
 }
