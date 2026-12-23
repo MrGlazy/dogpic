@@ -46,11 +46,17 @@ RedirectMatch 404 /\.git
   Header always set X-Frame-Options "SAMEORIGIN"
 </IfModule>
 
-# Browsers re-check the site's code on every visit (a quick "has it changed?" request),
-# so updates show up straight away instead of after a day. Icons can be cached longer.
+# Caching. Code and styles are always loaded with a version number (app.js?v=22), and every update
+# changes that number, so browsers can keep them for a year and still get updates straight away.
+# Anything without a version (pages, the app's start page) is re-checked on every visit.
+<IfModule mod_rewrite.c>
+  RewriteCond %{QUERY_STRING} (^|&)v=[0-9]+(&|$)
+  RewriteRule \.(js|css)$ - [E=DP_VERSIONED:1]
+</IfModule>
 <IfModule mod_headers.c>
   <FilesMatch "\.(html|js|css|webmanifest)$">
-    Header set Cache-Control "no-cache"
+    Header set Cache-Control "no-cache" env=!DP_VERSIONED
+    Header set Cache-Control "public, max-age=31536000, immutable" env=DP_VERSIONED
   </FilesMatch>
 </IfModule>
 <IfModule mod_expires.c>

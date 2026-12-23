@@ -1,7 +1,7 @@
 // js/admin.js
 // Admin dashboard at dogpic.net/adminaccess/1: overview numbers, every user, photo and comment,
 // reports and tools. Only DogPic admins (the emails in api/config.php) get any data: the server checks every request.
-import { $, esc, avatar, toast, timeAgo, sized } from "./utils.js?v=22";
+import { $, esc, avatar, toast, timeAgo, sized } from "./utils.js?v=23";
 
 const TABS = [
   ["overview", "📊 Overview"], ["traffic", "📈 Traffic"], ["users", "👥 Users"], ["photos", "📸 Photos"],
@@ -35,7 +35,7 @@ export async function renderAdminPage(context) {
   view.innerHTML = `
     <div class="admin-head"><h1>🛡️ DogPic admin</h1><span class="muted small">Logged in as @${esc(ctx.me.username)}</span></div>
     <nav class="seg admin-tabs" role="tablist">${TABS.map(([k, label]) =>
-      `<button type="button" class="seg-btn" data-tab="${k}" aria-selected="${k === tab}">${label}</button>`).join("")}</nav>
+      `<button type="button" class="seg-btn" role="tab" data-tab="${k}" aria-selected="${k === tab}">${label}</button>`).join("")}</nav>
     <div id="adminBody"></div>`;
   view.querySelectorAll(".admin-tabs .seg-btn").forEach(b => b.onclick = () => {
     tab = b.dataset.tab;
@@ -366,7 +366,7 @@ async function traffic(body, t) {
   };
   body.innerHTML = `
     <div class="seg traffic-range">${[[1, "Today"], [7, "7 days"], [30, "30 days"], [90, "90 days"]].map(([d, l]) =>
-      `<button type="button" class="seg-btn" data-days="${d}" aria-selected="${d === trafficDays}">${l}</button>`).join("")}</div>
+      `<button type="button" class="seg-btn" data-days="${d}" aria-pressed="${d === trafficDays}">${l}</button>`).join("")}</div>
     <section class="admin-tiles">${[
       ["🟢", "On the site now", a.liveNow, "Last 5 minutes"],
       ["👀", "Visitors", a.visitors, `${num(a.visitorsToday)} today`],

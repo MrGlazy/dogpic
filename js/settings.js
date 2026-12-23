@@ -1,7 +1,7 @@
 // js/settings.js
 // "Settings" page (#/settings): profile photo, name, bio, username, password, your photos and likes,
 // devices, data download and account deletion. Loaded by app.js only when the page is opened.
-import { $, esc, avatar, toast, resizeImage } from "./utils.js?v=22";
+import { $, esc, avatar, toast, resizeImage } from "./utils.js?v=23";
 
 export async function renderSettingsPage(ctx) {
   const { view, store, loading } = ctx;
@@ -82,8 +82,8 @@ export async function renderSettingsPage(ctx) {
           .map(([l, v]) => `<div class="stat"><strong>${v}</strong><span>${l}</span></div>`).join("")}
       </div>
       <div class="seg" role="tablist">
-        <button type="button" class="seg-btn" data-tab="mine" aria-selected="true">📸 My photos</button>
-        <button type="button" class="seg-btn" data-tab="liked" aria-selected="false">❤️ Photos I liked</button>
+        <button type="button" class="seg-btn" role="tab" data-tab="mine" aria-selected="true">📸 My photos</button>
+        <button type="button" class="seg-btn" role="tab" data-tab="liked" aria-selected="false">❤️ Photos I liked</button>
       </div>
       <div id="stuffGrid" class="grid">${loading}</div>
     </section>

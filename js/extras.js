@@ -1,9 +1,9 @@
 // js/extras.js
 // Pages loaded only when opened: ⭐ DogPic Plus (#/plus), contests (#/contests, #/contest/3)
 // and the printable QR poster (#/poster, #/poster/username).
-import { CONFIG } from "./config.js?v=22";
-import { $, esc, avatar, toast, sized } from "./utils.js?v=22";
-import { adSlot } from "./ads.js?v=22";
+import { CONFIG } from "./config.js?v=23";
+import { $, esc, avatar, toast, sized } from "./utils.js?v=23";
+import { adSlot } from "./ads.js?v=23";
 
 const enc = encodeURIComponent;
 const longDate = d => new Date(d + (d.length === 10 ? "T00:00:00Z" : "")).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -161,7 +161,7 @@ export async function renderPosterPage(ctx, username) {
   document.title = "Printable poster · DogPic";
   const forUser = /^[a-z0-9_]{3,20}$/.test(username || "") ? username : "";
   const url = forUser ? `${CONFIG.siteUrl}/#/u/${enc(forUser)}` : `${CONFIG.siteUrl}/?ref=poster`;
-  const { default: qrcode } = await import("./vendor/qrcode.js?v=22");
+  const { default: qrcode } = await import("./vendor/qrcode.js?v=23");
   const qr = qrcode(0, "M");
   qr.addData(url);
   qr.make();
@@ -171,8 +171,8 @@ export async function renderPosterPage(ctx, username) {
       <h1>📄 Printable poster</h1>
       <p>Print it for the vet, the groomer, the dog park noticeboard or your local pet shop (with their OK). People scan the code with their phone camera and land on ${forUser ? `your profile` : "DogPic"}.</p>
       <div class="seg poster-kind">
-        <a class="seg-btn" href="#/poster" aria-selected="${!forUser}">DogPic poster</a>
-        ${ctx.me?.username ? `<a class="seg-btn" href="#/poster/${enc(ctx.me.username)}" aria-selected="${forUser === ctx.me.username}">My profile poster</a>` : ""}
+        <a class="seg-btn" href="#/poster" ${!forUser ? `aria-current="page"` : ""}>DogPic poster</a>
+        ${ctx.me?.username ? `<a class="seg-btn" href="#/poster/${enc(ctx.me.username)}" ${forUser === ctx.me.username ? `aria-current="page"` : ""}>My profile poster</a>` : ""}
       </div>
       <p><button id="printPoster" class="btn primary">🖨️ Print or save as PDF</button></p>
     </section>
@@ -260,7 +260,7 @@ export async function renderDogPage(ctx, id) {
     box.hidden = !box.hidden;
     if (!box.hidden) {
       box.scrollIntoView({ behavior: "smooth", block: "start" });
-      try { const { BREEDS } = await import("./breeds.js?v=22"); $("#dogBreedList").innerHTML = BREEDS.map(b => `<option value="${esc(b)}">`).join(""); } catch { /* optional */ }
+      try { const { BREEDS } = await import("./breeds.js?v=23"); $("#dogBreedList").innerHTML = BREEDS.map(b => `<option value="${esc(b)}">`).join(""); } catch { /* optional */ }
     }
   };
   $("#dogCancel").onclick = () => { box.hidden = true; };

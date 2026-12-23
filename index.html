@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<script src="/js/consent.js?v=22"></script>
+<script src="/js/consent.js?v=23"></script>
 <base href="/">
 <!-- Google tag (Google Analytics via Tag Manager) -->
 <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WNDMWLDX"></script>
@@ -43,8 +43,18 @@
 <!-- Google AdSense: this exact tag in <head> is how Google checks the site. -->
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9238066736593356"
      crossorigin="anonymous"></script>
-<link rel="stylesheet" href="css/styles.css?v=22">
-<script type="module" src="js/app.js?v=22"></script>
+<link rel="stylesheet" href="css/styles.css?v=23">
+<!-- Load all the app's code at once instead of one file after another. -->
+<link rel="modulepreload" href="js/config.js?v=23">
+<link rel="modulepreload" href="js/utils.js?v=23">
+<link rel="modulepreload" href="js/store.js?v=23">
+<link rel="modulepreload" href="js/store-api.js?v=23">
+<link rel="modulepreload" href="js/badges.js?v=23">
+<link rel="modulepreload" href="js/challenge.js?v=23">
+<link rel="modulepreload" href="js/breeds.js?v=23">
+<link rel="modulepreload" href="js/ads.js?v=23">
+<link rel="modulepreload" href="js/extras.js?v=23">
+<script type="module" src="js/app.js?v=23"></script>
 </head>
 <body>
 

@@ -7,6 +7,7 @@
   --line: #f0e2d4;
   --brand: #ff7a45;
   --brand-dark: #e85d27;
+  --brand-text: #a93d0c; /* orange for text: readable on light backgrounds (contrast 5:1+) */
   --brand-soft: #ffe8dc;
   --gold: #ffc542;
   --danger: #d93a3a;
@@ -103,7 +104,7 @@ p { margin: .4em 0; }
 @keyframes pop { 40% { transform: scale(1.45); } }
 .post-body { padding: 4px 16px 16px; }
 .post-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.tag { font-size: .78rem; font-weight: 700; text-decoration: none; background: var(--brand-soft); color: var(--brand-dark); padding: .2em .65em; border-radius: 999px; }
+.tag { font-size: .78rem; font-weight: 700; text-decoration: none; background: var(--brand-soft); color: var(--brand-text); padding: .2em .65em; border-radius: 999px; }
 .challenge-tag { background: #fff3cf; color: #8a5a00; }
 .caption { white-space: pre-wrap; overflow-wrap: anywhere; }
 
@@ -155,7 +156,8 @@ label.check input { margin-top: 4px; width: 18px; height: 18px; accent-color: va
 .stat strong { display: block; font-size: 1.4rem; }
 .stat span { color: var(--muted); font-size: .85rem; }
 .badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
-.badge { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; padding: 14px 10px; border-radius: 14px; background: #faf6f2; opacity: .75; }
+.badge { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 3px; padding: 14px 10px; border-radius: 14px; background: #faf6f2; }
+.badge:not(.earned) strong { color: var(--muted); }
 .badge.earned { background: linear-gradient(160deg, #fff6d9, #ffe8dc); opacity: 1; box-shadow: inset 0 0 0 2px var(--gold); }
 .b-emoji { font-size: 2rem; filter: grayscale(1); }
 .badge.earned .b-emoji { filter: none; }
@@ -185,9 +187,9 @@ label.check input { margin-top: 4px; width: 18px; height: 18px; accent-color: va
 /* ---------- Challenge & leaderboard ---------- */
 .challenge-hero { text-align: center; background: linear-gradient(160deg, #fff, #fff3cf 60%, var(--brand-soft)); padding: 30px 20px; }
 .challenge-hero h1 { font-size: 2.1rem; }
-.eyebrow { text-transform: uppercase; font-size: .78rem; letter-spacing: .1em; font-weight: 800; color: var(--brand-dark); }
+.eyebrow { text-transform: uppercase; font-size: .78rem; letter-spacing: .1em; font-weight: 800; color: var(--brand-text); }
 .challenge-strip { justify-content: space-between; gap: 10px; align-items: center; text-decoration: none; margin-bottom: 16px; padding: 12px 16px; background: #fff3cf; }
-.challenge-strip .go { font-weight: 700; color: var(--brand-dark); white-space: nowrap; }
+.challenge-strip .go { font-weight: 700; color: var(--brand-text); white-space: nowrap; }
 .rank-list { list-style: none; padding: 6px 14px; margin: 0 0 20px; }
 .rank-list li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .rank-list li:last-child { border: 0; }
@@ -283,12 +285,12 @@ dialog::backdrop { background: rgba(43, 33, 24, .45); }
 .pw-toggle:hover { opacity: 1; }
 .auth-aside { text-align: right; margin: -6px 0 14px; font-size: .9rem; }
 .auth-switch { text-align: center; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
-.auth a { color: var(--brand-dark); font-weight: 600; }
+.auth a { color: var(--brand-text); font-weight: 600; }
 .auth a.btn { color: inherit; }
 @media (max-width: 720px) { .signup-btn { display: none; } }
 
 /* Official @dogpic account + admin starter dogs */
-.official{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#e85d27;color:#fff;font-size:11px;font-weight:700;vertical-align:middle;letter-spacing:.2px}
+.official{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;background:#b8430f;color:#fff;font-size:11px;font-weight:700;vertical-align:middle;letter-spacing:.2px}
 h1 .official{font-size:13px;padding:2px 9px}
 .admin-starter{margin-bottom:20px}
 .admin-starter h2{margin:0 0 6px}
@@ -329,7 +331,7 @@ img.avatar { object-fit: cover; background: #eee; }
 /* Segmented tabs */
 .seg { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0; }
 .seg-btn { border: 1px solid var(--line, #e5ddd6); background: var(--card, #fff); color: inherit; border-radius: 999px; padding: 7px 14px; font: inherit; font-weight: 600; cursor: pointer; }
-.seg-btn[aria-selected="true"] { background: var(--brand, #ff7a45); border-color: var(--brand, #ff7a45); color: #231004; }
+.seg-btn[aria-selected="true"], .seg-btn[aria-pressed="true"], .seg-btn[aria-current="page"] { background: var(--brand, #ff7a45); border-color: var(--brand, #ff7a45); color: #231004; }
 
 /* Settings */
 .settings-head, .admin-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
@@ -386,7 +388,7 @@ img.avatar { object-fit: cover; background: #eee; }
 .notif-text > .small { display: block; margin-top: 2px; }
 .notif-quote { color: var(--muted); }
 .notif-thumb { width: 48px; height: 48px; object-fit: cover; border-radius: 10px; flex: none; }
-.mention { font-weight: 700; color: var(--brand-dark); text-decoration: none; }
+.mention { font-weight: 700; color: var(--brand-text); text-decoration: none; }
 .switch-row { display: flex; gap: 12px; align-items: flex-start; font-weight: 400; cursor: pointer; }
 .switch-row input { width: 20px; height: 20px; margin-top: 2px; accent-color: var(--brand); flex: none; }
 .switch-row .small { display: block; }
@@ -491,7 +493,7 @@ dialog:has(.share-dlg) { width: min(440px, calc(100% - 32px)); }
 .feed-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .reply-btn { font-size: .8rem; font-weight: 700; padding: 0; margin-top: 2px; }
 .food-card { display: block; text-decoration: none; color: inherit; }
-.food-card .go { font-weight: 700; color: var(--brand-dark); }
+.food-card .go { font-weight: 700; color: var(--brand-text); }
 
 /* ---------- Cookie banner ---------- */
 .cookie-bar { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 60; max-width: 720px; margin: 0 auto;
@@ -549,3 +551,5 @@ dialog:has(.share-dlg) { width: min(440px, calc(100% - 32px)); }
 .dog-pick .chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
 .dog-link { color: inherit; text-decoration: none; }
 .dog-link:hover { text-decoration: underline; }
+h1.post-title { font-size: 1.05rem; margin: 0; line-height: 1.5; letter-spacing: 0; }
+#dropText .muted { color: #6b5a4c; }

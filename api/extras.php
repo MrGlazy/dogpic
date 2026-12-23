@@ -510,7 +510,7 @@ function send_weekly_digests(int $batch = 10): int
             . '<table role="presentation" style="width:100%;border-collapse:collapse"><tr>' . $cards . '</tr></table>'
             . '<p style="margin:22px 0"><a href="' . $h("$site/#/challenge") . '" style="background:#ff7a45;color:#231004;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:bold">Join today\'s photo challenge</a></p>'
             . '<p style="font-size:12px;color:#7a6a5c">You get this weekly email because you haven\'t visited DogPic for a while. '
-            . '<a href="' . $h("$site/#/settings") . '" style="color:#e85d27">Email settings</a> · <a href="' . $h($unsub) . '" style="color:#e85d27">Unsubscribe</a></p></div>';
+            . '<a href="' . $h("$site/#/settings") . '" style="color:#a93d0c">Email settings</a> · <a href="' . $h($unsub) . '" style="color:#a93d0c">Unsubscribe</a></p></div>';
         try {
             send_mail($p['email'], $subject, $text, $html, ["List-Unsubscribe: <$unsub>", 'List-Unsubscribe-Post: List-Unsubscribe=One-Click']);
             $sent++;

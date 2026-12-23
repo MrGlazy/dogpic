@@ -456,7 +456,7 @@ function send_code(string $email, string $purpose): void
         . '<p style="font-size:15px">' . htmlspecialchars($lead) . '</p>'
         . '<p style="font-size:34px;font-weight:bold;letter-spacing:8px;background:#fff3e8;border-radius:12px;padding:14px 0;text-align:center;margin:16px 0">' . $code . '</p>'
         . '<p style="font-size:13px;color:#7a6a5c">It expires in 15 minutes. If you didn\'t ask for this, you can ignore this email.</p>'
-        . '<p style="font-size:13px;color:#7a6a5c"><a href="' . htmlspecialchars($site) . '" style="color:#e85d27">' . $host . '</a></p></div>';
+        . '<p style="font-size:13px;color:#7a6a5c"><a href="' . htmlspecialchars($site) . '" style="color:#a93d0c">' . $host . '</a></p></div>';
     try {
         send_mail($email, $subject, $text, $html);
     } catch (Throwable $e) {
