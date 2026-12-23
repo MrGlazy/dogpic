@@ -25,6 +25,10 @@ It runs on ordinary **Hostinger web hosting** (PHP + MySQL). There's nothing to 
 - **Winner alerts:** yesterday's challenge winner and each contest winner get a 🔔 (and email)
 - **Weekly top dogs email** for people who haven't visited in a week (its own switch in Settings, unsubscribe link)
 - 🎲 **Random pup** button and **Reply** on comments
+- **📈 Traffic tab** on the admin page: visitors, page views, people on the site now, top pages, where visitors come from, devices, browsers, languages, busiest hours, most active IP addresses and a searchable log of recent visits. Robots aren't counted; IP addresses are deleted after 30 days, everything else after 90 (`api/analytics.php`)
+- **🍪 Cookie banner** for visitors in Europe, wired to Google Consent Mode (`js/consent.js`). If you turn on Google's own consent message in AdSense, it takes over and this banner stays hidden
+- **More pages for Google:** owner profiles (`/u/name`), `/top`, `/challenge`, a guide for every breed (`data/breeds.php`), new guides (Christmas dangers, new puppy checklist), all in the sitemap
+- **IndexNow:** new photos are sent to Bing (and DuckDuckGo, Yahoo…) as soon as they're posted (`api/indexnow.php`, key file in the site root)
 
 ## Put it live on Hostinger
 
@@ -103,6 +107,7 @@ Set `backend: "demo"` in `js/config.js`, then run `python3 -m http.server 8000` 
 ```
 index.html                 the app shell
 food.php, food/foods.php   /can-dogs-eat pages and their answers
+pages.php                  /u/<name>, /top and /challenge pages
 shop.php                   /shop: dog gear ideas with Amazon affiliate links
 api/extras.php             Plus (Stripe), contests, follows, money settings
 js/extras.js               Plus, contests and poster pages

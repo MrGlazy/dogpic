@@ -4,6 +4,8 @@ declare(strict_types=1);
 require __DIR__ . '/lib.php';
 require __DIR__ . '/notify.php';
 require __DIR__ . '/extras.php';
+require __DIR__ . '/analytics.php';
+require __DIR__ . '/indexnow.php';
 
 set_exception_handler(function (Throwable $e) {
     error_log('DogPic API: ' . $e);
@@ -29,6 +31,7 @@ const POST_SELECT = 'SELECT p.*, u.username, u.avatar_path, u.plus_until, ct.tit
 
 // Money, contest and follow routes live in extras.php.
 extras_route("$method $route");
+analytics_route("$method $route");
 
 switch ("$method $route") {
 
@@ -506,6 +509,7 @@ switch ("$method $route") {
         q('INSERT INTO posts (user_id, image_path, dog_name, breed, caption, challenge_date, contest_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
             [$u['id'], $path, $dogName, $breed, $caption, $challenge, $contest, now()]);
         $row = q(POST_SELECT . ' WHERE p.id = ?', [db()->lastInsertId()])->fetch();
+        indexnow_post($row);
         json_out(['post' => post_out($row)]);
 
     case 'POST post/delete':

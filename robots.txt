@@ -3,5 +3,7 @@ Allow: /
 # The app's data feed and the one-time setup page aren't pages for search results.
 Disallow: /api/
 Disallow: /setup.php
+# The admin page is private.
+Disallow: /adminaccess/
 
 Sitemap: https://dogpic.net/sitemap.xml

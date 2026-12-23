@@ -1,12 +1,12 @@
 // js/app.js
 // DogPic single-page app. Routes live in the URL hash: #/, #/p/12, #/u/name, #/breed/Corgi …
-import { CONFIG } from "./config.js?v=20";
-import { createStore } from "./store.js?v=20";
-import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=20";
-import { $, esc, timeAgo, avatar, sized, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=20";
-import { todayChallenge, challengeFor } from "./challenge.js?v=20";
-import { computeBadges } from "./badges.js?v=20";
-import { adSlot, initAds, setAdFree } from "./ads.js?v=20";
+import { CONFIG } from "./config.js?v=21";
+import { createStore } from "./store.js?v=21";
+import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=21";
+import { $, esc, timeAgo, avatar, sized, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=21";
+import { todayChallenge, challengeFor } from "./challenge.js?v=21";
+import { computeBadges } from "./badges.js?v=21";
+import { adSlot, initAds, setAdFree } from "./ads.js?v=21";
 
 const PAGE_SIZE = 12;
 const view = $("#view");
@@ -126,6 +126,7 @@ function trackView() {
   if (firstView) { firstView = false; return; }
   const path = "/" + location.hash.replace(/^#\/?/, "");
   window.dataLayer?.push({ event: "page_view_spa", page_path: path, page_location: location.origin + path, page_title: document.title });
+  window.dpTrack?.("/#" + path);
 }
 
 function setActiveNav(page) {
@@ -234,7 +235,7 @@ async function renderSidebar() {
     </footer>`;
   syncSideAd();
   if (store.listContests) {
-    import("./extras.js?v=20").then(m => m.contestStrip(store)).then(html => { const box = $("#sideContest"); if (box) box.innerHTML = html; }).catch(() => {});
+    import("./extras.js?v=21").then(m => m.contestStrip(store)).then(html => { const box = $("#sideContest"); if (box) box.innerHTML = html; }).catch(() => {});
   }
   try {
     const dog = await dogOfTheDay();
@@ -328,7 +329,7 @@ function setLike(btn, on, n) {
 // Share opens the "share picture" maker (story/post image) with a copy-link button.
 async function share(p, heading) {
   try {
-    const { openShareDialog } = await import("./sharecard.js?v=20");
+    const { openShareDialog } = await import("./sharecard.js?v=21");
     await openShareDialog(p, { url: postUrl(p.id), heading });
   } catch {
     const url = postUrl(p.id);
@@ -430,7 +431,7 @@ async function renderFeed({ breed = "", q = "" }) {
   });
   feedState = { t, breed, q, sort, offset: 0, count: 0, done: false, loading: false };
   if (!breed && !q && store.listContests) {
-    import("./extras.js?v=20").then(m => m.contestStrip(store)).then(html => {
+    import("./extras.js?v=21").then(m => m.contestStrip(store)).then(html => {
       if (t === renderId && $("#contestStrip")) $("#contestStrip").innerHTML = html;
     }).catch(() => {});
   }
@@ -652,9 +653,9 @@ async function renderProfile(username) {
       go("");
     } catch (e) { toast(e.message); }
   });
-  $("#shareProfile").onclick = () => copyText(`${CONFIG.siteUrl}/#/u/${enc(user.username)}`);
+  $("#shareProfile").onclick = () => copyText(`${CONFIG.siteUrl}/u/${enc(user.username)}`);
   view.querySelectorAll("[data-follows]").forEach(b => b.onclick = async () => {
-    try { (await import("./extras.js?v=20")).showFollows(pageContext(), user.username, b.dataset.follows); } catch (e) { toast(e.message); }
+    try { (await import("./extras.js?v=21")).showFollows(pageContext(), user.username, b.dataset.follows); } catch (e) { toast(e.message); }
   });
   const fb = $("#followBtn");
   if (fb) fb.onclick = async () => {
@@ -1072,17 +1073,17 @@ function pageContext() {
 }
 
 async function renderSettings() {
-  const { renderSettingsPage } = await import("./settings.js?v=20");
+  const { renderSettingsPage } = await import("./settings.js?v=21");
   return renderSettingsPage(pageContext());
 }
 
 async function extrasPage(name, arg) {
-  const m = await import("./extras.js?v=20");
+  const m = await import("./extras.js?v=21");
   return m[name](pageContext(), arg);
 }
 
 async function renderNotifications() {
-  const { renderNotificationsPage } = await import("./notifications.js?v=20");
+  const { renderNotificationsPage } = await import("./notifications.js?v=21");
   return renderNotificationsPage({ ...pageContext(), showUnread });
 }
 
@@ -1091,7 +1092,7 @@ async function renderAdmin() {
   if (!document.querySelector('meta[name="robots"][content^="noindex"]')) {
     document.head.insertAdjacentHTML("beforeend", '<meta name="robots" content="noindex, nofollow">');
   }
-  const { renderAdminPage } = await import("./admin.js?v=20");
+  const { renderAdminPage } = await import("./admin.js?v=21");
   return renderAdminPage(pageContext());
 }
 

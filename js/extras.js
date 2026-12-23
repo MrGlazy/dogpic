@@ -1,9 +1,9 @@
 // js/extras.js
 // Pages loaded only when opened: ⭐ DogPic Plus (#/plus), contests (#/contests, #/contest/3)
 // and the printable QR poster (#/poster, #/poster/username).
-import { CONFIG } from "./config.js?v=20";
-import { $, esc, avatar, toast } from "./utils.js?v=20";
-import { adSlot } from "./ads.js?v=20";
+import { CONFIG } from "./config.js?v=21";
+import { $, esc, avatar, toast } from "./utils.js?v=21";
+import { adSlot } from "./ads.js?v=21";
 
 const enc = encodeURIComponent;
 const longDate = d => new Date(d + (d.length === 10 ? "T00:00:00Z" : "")).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -161,7 +161,7 @@ export async function renderPosterPage(ctx, username) {
   document.title = "Printable poster · DogPic";
   const forUser = /^[a-z0-9_]{3,20}$/.test(username || "") ? username : "";
   const url = forUser ? `${CONFIG.siteUrl}/#/u/${enc(forUser)}` : `${CONFIG.siteUrl}/?ref=poster`;
-  const { default: qrcode } = await import("./vendor/qrcode.js?v=20");
+  const { default: qrcode } = await import("./vendor/qrcode.js?v=21");
   const qr = qrcode(0, "M");
   qr.addData(url);
   qr.make();

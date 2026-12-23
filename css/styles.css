@@ -492,3 +492,43 @@ dialog:has(.share-dlg) { width: min(440px, calc(100% - 32px)); }
 .reply-btn { font-size: .8rem; font-weight: 700; padding: 0; margin-top: 2px; }
 .food-card { display: block; text-decoration: none; color: inherit; }
 .food-card .go { font-weight: 700; color: var(--brand-dark); }
+
+/* ---------- Cookie banner ---------- */
+.cookie-bar { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 60; max-width: 720px; margin: 0 auto;
+  background: #fff; border-radius: 16px; box-shadow: 0 10px 40px rgba(60, 30, 10, .25); padding: 14px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.cookie-bar p { margin: 0; flex: 1 1 320px; font-size: .92rem; }
+.cookie-actions { display: flex; gap: 8px; margin-left: auto; }
+@media (max-width: 720px) { .cookie-bar { bottom: calc(74px + env(safe-area-inset-bottom)); } }
+@media print { .cookie-bar { display: none !important; } }
+
+/* ---------- Admin traffic ---------- */
+.traffic-range { margin-bottom: 12px; display: flex; gap: 6px; flex-wrap: wrap; }
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 160px; padding-bottom: 22px; }
+.bar-col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; position: relative; min-width: 4px; }
+.bar-fill { width: 100%; background: var(--brand); border-radius: 4px 4px 0 0; min-height: 2px; }
+.bar-x { position: absolute; bottom: -20px; font-size: .7rem; color: var(--muted); white-space: nowrap; }
+.share-list { list-style: none; padding: 0; margin: 0; }
+.share-list li { display: grid; grid-template-columns: minmax(70px, 1fr) 2fr 44px; gap: 8px; align-items: center; padding: 4px 0; }
+.share-bar { background: var(--line); border-radius: 999px; height: 8px; overflow: hidden; }
+.share-bar span { display: block; height: 100%; background: var(--brand); }
+.admin-table.visits td { font-size: .85rem; vertical-align: top; }
+.admin-table.visits td:nth-child(2) { word-break: break-all; }
+
+/* ---------- Profiles, top dogs, challenge, breed facts ---------- */
+.seo-profile { display: flex; gap: 16px; align-items: flex-start; }
+.seo-profile h1 { margin: 0; font-size: 1.5rem; }
+.seo-avatar { width: 84px; height: 84px; border-radius: 50%; object-fit: cover; flex: none; }
+.seo-avatar-blank { display: grid; place-items: center; background: var(--line); font-size: 2.2rem; }
+.seo-stats { margin: .4em 0; }
+.top-list, .winner-list { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
+.top-list a, .winner-list a { display: flex; gap: 12px; align-items: center; background: #fff; border-radius: 14px; padding: 8px 12px; text-decoration: none; color: inherit; }
+.top-list img, .winner-list img { border-radius: 10px; object-fit: cover; flex: none; }
+.top-medal { font-size: 1.8rem; }
+.challenge-hero h1 { font-size: 1.9rem; margin: .1em 0; }
+.coming-list { padding-left: 18px; }
+.coming-list li { margin: 4px 0; }
+.breed-info { margin-top: 20px; }
+.breed-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 12px 0; }
+.breed-facts div { background: var(--bg, #fff7f0); border-radius: 12px; padding: 10px; }
+.breed-facts dt { font-size: .78rem; color: var(--muted); font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.breed-facts dd { margin: 2px 0 0; font-weight: 700; }
