@@ -1,16 +1,19 @@
 // js/store-api.js
 // LIVE backend: talks to the PHP API in /api on your Hostinger server.
-import { computeStats } from "./badges.js?v=22";
-import { cleanUsername, checkPostInput } from "./store.js?v=22";
+import { computeStats } from "./badges.js?v=23";
+import { cleanUsername, checkPostInput } from "./store.js?v=23";
 
 const TOKEN_KEY = "dp_token";
 
 export function createApiStore(cfg) {
   let session = null;
+  const knownLikes = new Map(); // post id -> liked by the current user
+  let contestsCache = null;
   const token = () => localStorage.getItem(TOKEN_KEY) || "";
   const keep = data => {
     localStorage.setItem(TOKEN_KEY, data.token);
     session = data.user;
+    knownLikes.clear();
     return { user: session };
   };
 
@@ -36,6 +39,7 @@ export function createApiStore(cfg) {
     if (res.status === 401 && token()) {
       localStorage.removeItem(TOKEN_KEY); // session expired or revoked
       session = null;
+      knownLikes.clear();
     }
     if (!res.ok || !data) throw new Error(data?.error || `Server error (${res.status}). Please try again.`);
     return data;
@@ -50,6 +54,7 @@ export function createApiStore(cfg) {
     async init() {
       const { user, googleClientId, unread, money } = await call("session");
       session = user;
+      knownLikes.clear();
       this.googleClientId = googleClientId || "";
       this.money = money || {};
       this.unread = unread || 0;
@@ -95,21 +100,26 @@ export function createApiStore(cfg) {
       try { await call("auth/logout", { json: {} }); } catch { /* already gone */ }
       localStorage.removeItem(TOKEN_KEY);
       session = null;
+      knownLikes.clear();
     },
 
     async setUsername(raw) {
       const { user } = await call("username", { json: { username: cleanUsername(raw) } });
       session = user;
+      knownLikes.clear();
     },
 
     async deleteAccount() {
       await call("account/delete", { json: {} });
       localStorage.removeItem(TOKEN_KEY);
       session = null;
+      knownLikes.clear();
     },
 
     async listPosts({ breed, q, sort = "new", limit = 12, offset = 0, userId, challengeDate, contestId, following, since, until } = {}) {
-      const { posts } = await call("posts", { params: { breed, q, sort, limit, offset, userId, challengeDate, contestId, following: following ? 1 : "", since, until } });
+      const { posts, liked = [] } = await call("posts", { params: { breed, q, sort, limit, offset, userId, challengeDate, contestId, following: following ? 1 : "", since, until } });
+      // Remember the hearts that came with the posts, so likedSet() needn't ask again.
+      if (session?.username) for (const p of posts) knownLikes.set(p.id, liked.includes(p.id));
       return posts;
     },
 
@@ -136,10 +146,12 @@ export function createApiStore(cfg) {
 
     async likedSet(ids) {
       if (!session?.username || !ids.length) return new Set();
+      if (ids.every(id => knownLikes.has(id))) return new Set(ids.filter(id => knownLikes.get(id)));
       return new Set((await call("liked", { params: { ids: ids.join(",") } })).ids);
     },
 
     async toggleLike(postId, wasLiked) {
+      knownLikes.set(String(postId), !wasLiked);
       return (await call("like", { json: { postId, like: !wasLiked } })).likes;
     },
 
@@ -167,7 +179,12 @@ export function createApiStore(cfg) {
     async listFollows(username, type) { return (await call("follows", { params: { username, type } })).users; },
 
     // ---------- Contests ----------
-    async listContests() { return (await call("contests")).contests; },
+    // The feed and the sidebar both show contests: ask once a minute at most.
+    async listContests() {
+      if (!contestsCache || Date.now() - contestsCache.at > 60000) contestsCache = { at: Date.now(), p: call("contests").then(r => r.contests) };
+      try { return await contestsCache.p; } catch (e) { contestsCache = null; throw e; }
+    },
+    async dogOfDay() { return (await call("posts/pick")).post; },
     async getContest(id) {
       if (!/^\d+$/.test(String(id))) return null;
       return (await call("contest", { params: { id } })).contest;
@@ -196,6 +213,7 @@ export function createApiStore(cfg) {
     async changeUsername(raw) {
       const { user } = await call("me/username", { json: { username: cleanUsername(raw) } });
       session = user;
+      knownLikes.clear();
       return user;
     },
     async changePassword(current, password) { await call("me/password", { json: { current, password } }); },

@@ -165,7 +165,7 @@ function send_notification_email(array $person, array $items): void
         . ($more ? '<p style="font-size:14px;color:#7a6a5c">…and ' . $more . ' more.</p>' : '')
         . '<p style="margin:22px 0"><a href="' . $h($link) . '" style="background:#ff7a45;color:#fff;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:bold">See them on DogPic</a></p>'
         . '<p style="font-size:12px;color:#7a6a5c">You get these emails because you have a DogPic account. '
-        . '<a href="' . $h($settings) . '" style="color:#e85d27">Email settings</a> · <a href="' . $h($unsub) . '" style="color:#e85d27">Unsubscribe</a></p></div>';
+        . '<a href="' . $h($settings) . '" style="color:#a93d0c">Email settings</a> · <a href="' . $h($unsub) . '" style="color:#a93d0c">Unsubscribe</a></p></div>';
     send_mail($person['email'], $subject, $text, $html, [
         "List-Unsubscribe: <$unsub>",
         'List-Unsubscribe-Post: List-Unsubscribe=One-Click',

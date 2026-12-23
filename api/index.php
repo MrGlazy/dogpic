@@ -337,7 +337,7 @@ switch ("$method $route") {
             . '<p style="font-size:48px;margin:0">🐶</p>'
             . ($ok ? '<h1>You\'re unsubscribed</h1><p>' . ($digest ? 'We won\'t send you the weekly top dogs email any more.' : 'We won\'t email you about likes and comments any more.') . ' You can turn it back on in Settings.</p>'
                    : '<h1>That link didn\'t work</h1><p>You can turn notification emails off in Settings.</p>')
-            . '<p><a href="' . $site . '/#/settings" style="color:#e85d27">Open Settings</a> · <a href="' . $site . '/" style="color:#e85d27">Back to DogPic</a></p></div>';
+            . '<p><a href="' . $site . '/#/settings" style="color:#a93d0c">Open Settings</a> · <a href="' . $site . '/" style="color:#a93d0c">Back to DogPic</a></p></div>';
         exit;
 
     case 'POST me/avatar':
@@ -481,7 +481,25 @@ switch ("$method $route") {
         $limit = max(1, min(100, (int) ($_GET['limit'] ?? 12)));
         $offset = max(0, min(100000, (int) ($_GET['offset'] ?? 0)));
         $rows = q(POST_SELECT . ' WHERE ' . implode(' AND ', $where) . " ORDER BY $order LIMIT $limit OFFSET $offset", $args)->fetchAll();
-        json_out(['posts' => array_map('post_out', $rows)]);
+        // Which of these the viewer has liked, so the app can show the hearts without a second request.
+        $liked = [];
+        if ($rows && ($viewer = current_user())) {
+            $ids = implode(',', array_map(fn ($r) => (int) $r['id'], $rows));
+            $liked = array_map('strval', q("SELECT post_id FROM likes WHERE user_id = ? AND post_id IN ($ids)", [$viewer['id']])->fetchAll(PDO::FETCH_COLUMN));
+        }
+        json_out(['posts' => array_map('post_out', $rows), 'liked' => $liked]);
+
+    case 'GET posts/pick':
+        // The sidebar's "Dog of the Day": yesterday's most-liked photo, else this week's, else the most-liked ever.
+        $pick = null;
+        foreach ([[gmdate('Y-m-d 00:00:00', time() - 86400), gmdate('Y-m-d 00:00:00')], [gmdate('Y-m-d 00:00:00', time() - 7 * 86400), null], [null, null]] as [$since, $until]) {
+            $pick = q(POST_SELECT . ' WHERE p.is_hidden = 0' . ($since ? ' AND p.created_at >= ?' : '') . ($until ? ' AND p.created_at < ?' : '')
+                . ' ORDER BY p.like_count DESC, p.id DESC LIMIT 1', array_values(array_filter([$since, $until])))->fetch();
+            if ($pick) {
+                break;
+            }
+        }
+        json_out(['post' => $pick ? post_out($pick) : null]);
 
     case 'GET posts/random':
         // 🎲 "Random pup": any visible photo.
