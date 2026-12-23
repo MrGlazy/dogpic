@@ -21,12 +21,13 @@ It runs on ordinary **Hostinger web hosting** (PHP + MySQL). There's nothing to 
 - **Sponsored contests** (admin page → 🏆 Contests): dates, prize, sponsor; the most-liked entry wins
 - **Money** (admin page → 💰 Money): Amazon affiliate links on `/shop` and breed pages, a "Buy us a treat" donation button, and **⭐ DogPic Plus**, a monthly supporter subscription through Stripe (star badge, no ads, golden profile). Plus stays "coming soon" until the three Stripe keys are in `api/config.php` (see `config.sample.php`).
 - **Printable QR poster** (`#/poster`) for the vet, groomer or dog park
-- **Can dogs eat it?** (`/can-dogs-eat`): 50+ foods with a page each (safe, careful or dangerous), searchable, and in the sitemap
+- **Can dogs eat it?** (`/can-dogs-eat`): 70 foods with a page each (safe, careful or dangerous), searchable, and in the sitemap
 - **Winner alerts:** yesterday's challenge winner and each contest winner get a 🔔 (and email)
 - **Weekly top dogs email** for people who haven't visited in a week (its own switch in Settings, unsubscribe link)
 - 🎲 **Random pup** button and **Reply** on comments
 - **📈 Traffic tab** on the admin page: visitors, page views, people on the site now, top pages, where visitors come from, devices, browsers, languages, busiest hours, most active IP addresses and a searchable log of recent visits. Robots aren't counted; IP addresses are deleted after 30 days, everything else after 90 (`api/analytics.php`)
 - **🍪 Cookie banner** for visitors in Europe, wired to Google Consent Mode (`js/consent.js`). If you turn on Google's own consent message in AdSense, it takes over and this banner stays hidden
+- **Guides:** 12 articles in `guides/` (photo tips, safety, Christmas, fireworks, heatstroke, exercise, puppy biting, body language, teeth, new puppy checklist)
 - **More pages for Google:** owner profiles (`/u/name`), `/top`, `/challenge`, a guide for every breed (`data/breeds.php`), new guides (Christmas dangers, new puppy checklist), all in the sitemap
 - **IndexNow:** new photos are sent to Bing (and DuckDuckGo, Yahoo…) as soon as they're posted (`api/indexnow.php`, key file in the site root)
 

@@ -4,7 +4,7 @@ declare(strict_types=1);
 require __DIR__ . '/seo.php';
 
 $foods = require __DIR__ . '/food/foods.php';
-const FOOD_UPDATED = '2026-12-22';
+const FOOD_UPDATED = '2026-12-23';
 const VERDICTS = [
     'no' => ['🚫', 'No', 'Keep away', 'verdict-no'],
     'care' => ['⚠️', 'Only a little', 'Plain, small amounts, with care', 'verdict-care'],
@@ -71,6 +71,7 @@ if ($slug !== '') {
     <?php endforeach; ?>
     </ul>
     <p><a class="btn" href="/can-dogs-eat">See all foods</a> <a class="btn" href="/shop">🛍️ Treats and toys we like</a></p>
+    <p class="small">More dog care: <a href="/guides/christmas-dangers-for-dogs.html">Christmas dangers</a> · <a href="/guides/keep-your-dog-cool-in-summer.html">Heatstroke</a> · <a href="/guides/brush-your-dogs-teeth.html">Brushing teeth</a> · <a href="/guides/">All guides</a></p>
   </section>
   <?php endif; ?>
   <p class="seo-cta-row"><a class="btn primary" href="/#/new">📸 Post your dog on DogPic</a></p>

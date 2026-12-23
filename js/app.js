@@ -219,7 +219,7 @@ async function renderSidebar() {
     <div id="sideContest"></div>
     <a class="card side-card food-card" href="/can-dogs-eat">
       <h2>🍽️ Can dogs eat it?</h2>
-      <p class="muted">Chocolate, cheese, bananas, grapes… Quick answers for 50+ foods.</p>
+      <p class="muted">Chocolate, cheese, bananas, grapes… Quick answers for 70 foods.</p>
       <span class="go">Check a food →</span>
     </a>
     <section class="card side-card support-card">

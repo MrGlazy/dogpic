@@ -36,14 +36,14 @@ $url('/about.html', '2026-12-20');
 $url('/contact.html', '2026-12-20');
 $url('/guides/', '2026-12-23');
 $url('/shop', '2026-12-22');
-$url('/can-dogs-eat', '2026-12-22');
+$url('/can-dogs-eat', '2026-12-23');
 foreach (array_keys(require __DIR__ . '/food/foods.php') as $f) {
     $url("/can-dogs-eat/$f", '2026-12-22');
 }
 foreach (['dog-photo-tips', 'dog-photo-ideas', 'share-pet-photos-safely'] as $g) {
     $url("/guides/$g.html", '2026-12-20');
 }
-foreach (['christmas-dangers-for-dogs', 'new-puppy-checklist'] as $g) {
+foreach (['christmas-dangers-for-dogs', 'new-puppy-checklist', 'dogs-and-fireworks', 'keep-your-dog-cool-in-summer', 'how-much-exercise-does-my-dog-need', 'stop-puppy-biting', 'dog-body-language', 'brush-your-dogs-teeth'] as $g) {
     $url("/guides/$g.html", '2026-12-23');
 }
 $url('/top', $newest);
