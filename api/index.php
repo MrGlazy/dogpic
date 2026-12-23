@@ -34,6 +34,7 @@ const POST_SELECT = 'SELECT p.*, u.username, u.avatar_path, u.plus_until, ct.tit
 extras_route("$method $route");
 analytics_route("$method $route");
 dogs_route("$method $route");
+invites_route("$method $route");
 
 switch ("$method $route") {
 
@@ -73,7 +74,7 @@ switch ("$method $route") {
         if ($existing) {
             q('UPDATE users SET username = ?, password_hash = ? WHERE id = ?', [$name, $hash, $existing['id']]);
         } else {
-            q('INSERT INTO users (email, username, password_hash, email_verified, created_at) VALUES (?, ?, ?, 0, ?)', [$email, $name, $hash, now()]);
+            q('INSERT INTO users (email, username, password_hash, email_verified, referred_by, created_at) VALUES (?, ?, ?, 0, ?, ?)', [$email, $name, $hash, referrer_id($name), now()]);
         }
         send_code($email, 'verify');
         json_out(['needsVerification' => true, 'email' => $email]);
@@ -125,7 +126,7 @@ switch ("$method $route") {
             }
         } else {
             // New here: they pick a username next.
-            q('INSERT INTO users (email, email_verified, created_at) VALUES (?, 1, ?)', [$email, now()]);
+            q('INSERT INTO users (email, email_verified, referred_by, created_at) VALUES (?, 1, ?, ?)', [$email, referrer_id(null), now()]);
             $user = q('SELECT * FROM users WHERE email = ?', [$email])->fetch();
         }
         start_session($user);
@@ -267,6 +268,7 @@ switch ("$method $route") {
             'hasPassword' => (bool) $row['password_hash'],
             'notifyEmail' => (bool) $row['notify_email'],
             'digestEmail' => (bool) ($row['digest_email'] ?? 1),
+            'featureOk' => (bool) ($row['feature_ok'] ?? 0),
             'createdAt' => iso($row['created_at']),
             'isOfficial' => $row['username'] === OFFICIAL,
             'plus' => is_plus($row),
@@ -295,6 +297,9 @@ switch ("$method $route") {
         $u = require_user();
         if (array_key_exists('email', body())) {
             q('UPDATE users SET notify_email = ? WHERE id = ?', [empty(body()['email']) ? 0 : 1, $u['id']]);
+        }
+        if (array_key_exists('feature', body())) {
+            q('UPDATE users SET feature_ok = ? WHERE id = ?', [empty(body()['feature']) ? 0 : 1, $u['id']]);
         }
         if (array_key_exists('digest', body())) {
             q('UPDATE users SET digest_email = ? WHERE id = ?', [empty(body()['digest']) ? 0 : 1, $u['id']]);
@@ -533,6 +538,11 @@ switch ("$method $route") {
             [$u['id'], $path, $dogName, $breed, $caption, $challenge, $contest, $dogId, now()]);
         $row = q(POST_SELECT . ' WHERE p.id = ?', [db()->lastInsertId()])->fetch();
         indexnow_post($row);
+        // A member someone invited just shared their first dog: tell the person who invited them (once).
+        $inv = q('SELECT referred_by FROM users WHERE id = ? AND referred_by IS NOT NULL AND invite_notified = 0', [$u['id']])->fetchColumn();
+        if ($inv && q('UPDATE users SET invite_notified = 1 WHERE id = ? AND invite_notified = 0', [$u['id']])->rowCount()) {
+            notify((int) $inv, (int) $u['id'], 'invite', (int) $row['id']);
+        }
         json_out(['post' => post_out($row)]);
 
     case 'POST post/delete':
@@ -664,6 +674,7 @@ switch ("$method $route") {
                 'challengeDate' => $p['challenge_date'], 'breed' => $p['breed'],
             ], $posts),
             'commentCount' => $comments,
+            'invites' => invite_count((int) $user['id']),
         ]]);
 
     // ---------- Reports & moderation ----------

@@ -521,3 +521,54 @@ function send_weekly_digests(int $batch = 10): int
     }
     return $sent;
 }
+
+// ---------- Invites ----------
+
+// The member who invited a new sign-up (from the ?ref=username the app remembered), if it's a real, different member.
+function referrer_id(?string $newUsername): ?int
+{
+    $ref = strtolower(ltrim(trim((string) (body()['ref'] ?? '')), '@'));
+    if ($ref === '' || $ref === $newUsername || !preg_match(USERNAME_RE, $ref)) {
+        return null;
+    }
+    $id = q('SELECT id FROM users WHERE username = ? AND is_banned = 0 AND email_verified = 1', [$ref])->fetchColumn();
+    return $id ? (int) $id : null;
+}
+
+// Friends someone invited who have shared at least one dog (that's what counts for badges).
+function invite_count(int $userId): int
+{
+    return (int) q('SELECT COUNT(*) FROM users u WHERE u.referred_by = ? AND u.is_banned = 0
+                    AND EXISTS (SELECT 1 FROM posts p WHERE p.user_id = u.id AND p.is_hidden = 0)', [$userId])->fetchColumn();
+}
+
+function invites_route(string $key): void
+{
+    if ($key === 'GET admin/social') {
+        // The week's most-loved photos whose owners agreed to be featured on DogPic's social media.
+        require_admin();
+        $since = gmdate('Y-m-d H:i:s', time() - 7 * 86400);
+        $rows = q(POST_SELECT . ' WHERE p.is_hidden = 0 AND p.created_at >= ? AND u.feature_ok = 1 AND u.is_banned = 0 AND p.like_count > 0
+                   ORDER BY p.like_count DESC, p.id DESC LIMIT 6', [$since])->fetchAll();
+        $skipped = (int) q('SELECT COUNT(*) FROM posts p JOIN users u ON u.id = p.user_id WHERE p.is_hidden = 0 AND p.created_at >= ? AND p.like_count > 0 AND u.feature_ok = 0',
+            [$since])->fetchColumn();
+        json_out([
+            'posts' => array_map('post_out', $rows),
+            'optedIn' => (int) q('SELECT COUNT(*) FROM users WHERE feature_ok = 1 AND is_banned = 0')->fetchColumn(),
+            'skipped' => $skipped,
+        ]);
+    }
+    if ($key !== 'GET invites') {
+        return;
+    }
+    $u = require_user();
+    $rows = q('SELECT u.username, u.avatar_path, u.created_at,
+                      EXISTS (SELECT 1 FROM posts p WHERE p.user_id = u.id AND p.is_hidden = 0) posted
+               FROM users u WHERE u.referred_by = ? AND u.is_banned = 0 AND u.username IS NOT NULL AND u.email_verified = 1
+               ORDER BY u.id DESC LIMIT 200', [$u['id']])->fetchAll();
+    json_out([
+        'count' => invite_count((int) $u['id']),
+        'friends' => array_map(fn ($r) => ['username' => $r['username'], 'avatar' => avatar_url($r['avatar_path']),
+            'joined' => iso($r['created_at']), 'posted' => (bool) $r['posted']], $rows),
+    ]);
+}

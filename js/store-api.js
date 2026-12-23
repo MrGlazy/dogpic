@@ -1,7 +1,15 @@
 // js/store-api.js
 // LIVE backend: talks to the PHP API in /api on your Hostinger server.
-import { computeStats } from "./badges.js?v=23";
-import { cleanUsername, checkPostInput } from "./store.js?v=23";
+import { computeStats } from "./badges.js?v=24";
+
+// Who invited this visitor (remembered from a ?ref= link for 30 days by consent.js).
+function inviteRef() {
+  try {
+    const r = JSON.parse(localStorage.getItem("dp_ref") || "null");
+    return r && Date.now() - r.t < 30 * 864e5 ? r.u : "";
+  } catch { return ""; }
+}
+import { cleanUsername, checkPostInput } from "./store.js?v=24";
 
 const TOKEN_KEY = "dp_token";
 
@@ -65,7 +73,7 @@ export function createApiStore(cfg) {
 
     // Sign up → we email a code → verifyEmail() finishes it.
     async signUp({ username, email, password }) {
-      return await call("auth/signup", { json: { username: cleanUsername(username), email: String(email).trim(), password } });
+      return await call("auth/signup", { json: { username: cleanUsername(username), email: String(email).trim(), password, ref: inviteRef() } });
     },
 
     // Returns { needsVerification, email } if the email isn't verified yet, otherwise logs in.
@@ -77,7 +85,7 @@ export function createApiStore(cfg) {
 
     // "Sign in with Google": Google gives the browser a signed token; the server checks it with Google.
     async googleSignIn(credential) {
-      return keep(await call("auth/google", { json: { credential } }));
+      return keep(await call("auth/google", { json: { credential, ref: inviteRef() } }));
     },
 
     async verifyEmail(email, code) {
@@ -169,7 +177,7 @@ export function createApiStore(cfg) {
       const { profile } = await call("profile", { params: { username } });
       if (!profile) return null;
       return {
-        user: profile.user, stats: computeStats(profile.posts, profile.commentCount),
+        user: profile.user, stats: computeStats(profile.posts, profile.commentCount, profile.invites),
         followers: profile.followers || 0, following: profile.following || 0, isFollowing: !!profile.isFollowing,
       };
     },
@@ -222,6 +230,7 @@ export function createApiStore(cfg) {
     async exportData() { return (await call("me/export")).export; },
 
     async setNotifyEmail(on) { await call("me/notify", { json: { email: !!on } }); },
+    async setFeatureOk(on) { await call("me/notify", { json: { feature: !!on } }); },
     async setDigestEmail(on) { await call("me/notify", { json: { digest: !!on } }); },
 
     // ---------- Notifications ----------
@@ -239,9 +248,11 @@ export function createApiStore(cfg) {
     async adminReports() { return (await call("admin/reports")).posts; },
     async adminAction(id, action) { await call("admin/post", { json: { id, action } }); },
     async adminStarter() { return (await call("admin/starter", { json: {} })).added; },
+    async listInvites() { return await call("invites"); },
     async getDog(id) { return await call("dog", { params: { id } }); },
     async listDogs(username) { return (await call("dogs", { params: { username } })).dogs; },
     async updateDog(dog) { return (await call("dog/update", { json: dog })).dog; },
+    async adminSocial() { return await call("admin/social"); },
     async adminAnalytics(days) { return (await call("admin/analytics", { params: { days } })).analytics; },
     async adminVisits(params) { return (await call("admin/visits", { params })).visits; },
     async adminMoney() { return (await call("admin/money")).money; },
