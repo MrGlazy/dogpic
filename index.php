@@ -33,7 +33,8 @@ try {
       <h1>DogPic · Share your dog with the world</h1>
       <p>DogPic is a free community for dog lovers. Share photos of your dog, like and comment on pups of every breed,
         collect badges and join the daily photo challenge: a new theme every day, and the most-liked photo is crowned the next morning.</p>
-      <p><a class="btn primary" href="#/signup">Join free</a> <a class="btn" href="/guides/">Read our dog guides</a></p>
+      <p><a class="btn primary" href="#/signup">Join free</a> <a class="btn" href="/challenge">Today\'s challenge</a> <a class="btn" href="/top">Top dogs</a></p>
+      <p class="small">Popular: <a href="/can-dogs-eat">Can dogs eat it?</a> · <a href="/guides/new-puppy-checklist.html">New puppy checklist</a> · <a href="/guides/christmas-dangers-for-dogs.html">Christmas dangers for dogs</a> · <a href="/guides/dog-photo-tips.html">Dog photo tips</a> · <a href="/breeds">Breed guides</a></p>
     </section>
     <h2>Newest dogs</h2>
     ' . ($cards ? '<div class="grid seo-grid">' . $cards . '</div>' : '<p>Be the first to share your dog!</p>') . '

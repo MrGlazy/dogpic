@@ -72,7 +72,7 @@ $ld = [
         'width' => $w,
         'height' => $hgt,
         'uploadDate' => iso_date($p['created_at']),
-        'author' => ['@type' => 'Person', 'name' => '@' . $p['username'], 'url' => site() . '/#/u/' . rawurlencode($p['username'])],
+        'author' => ['@type' => 'Person', 'name' => '@' . $p['username'], 'url' => site() . '/u/' . rawurlencode($p['username'])],
         'creditText' => $credit ? $credit['author'] : '@' . $p['username'],
         'license' => $credit['licenseUrl'] ?? site() . '/terms.html',
         'acquireLicensePage' => $credit['source'] ?? site() . '/terms.html',
@@ -90,7 +90,7 @@ page_head($title, $desc, $path, $img, $ld);
   <?= breadcrumb_html($crumbs) ?>
   <article class="card post big seo-post">
     <header class="post-head">
-      <a class="user" href="/#/u/<?= h(rawurlencode($p['username'])) ?>"><span>@<?= h($p['username']) ?></span><?= $p['username'] === 'dogpic' ? ' <span class="official">✓ Official</span>' : '' ?></a>
+      <a class="user" href="/u/<?= h(rawurlencode($p['username'])) ?>"><span>@<?= h($p['username']) ?></span><?= $p['username'] === 'dogpic' ? ' <span class="official">✓ Official</span>' : '' ?></a>
       <time datetime="<?= h(iso_date($p['created_at'])) ?>"><?= h(nice_date($p['created_at'])) ?></time>
     </header>
     <div class="post-img"><img src="/uploads/t/800/<?= h($p['image_path']) ?>" srcset="/uploads/t/400/<?= h($p['image_path']) ?> 400w, /uploads/t/800/<?= h($p['image_path']) ?> 800w, /uploads/<?= h($p['image_path']) ?> 1600w" sizes="(max-width: 720px) 100vw, 640px" fetchpriority="high" alt="<?= h("$name, a $breed") ?>" width="<?= (int) $w ?>" height="<?= (int) $hgt ?>"></div>
@@ -118,7 +118,7 @@ page_head($title, $desc, $path, $img, $ld);
   <section class="more-breed">
     <h2>More dog photos</h2>
     <?= dog_grid($more) ?>
-    <p><a href="<?= h(breed_path($breed)) ?>">See all <?= h($breed) ?> photos →</a></p>
+    <p><a href="<?= h(breed_path($breed)) ?>">See all <?= h($breed) ?> photos →</a> · <a href="/u/<?= h(rawurlencode($p['username'])) ?>">More from @<?= h($p['username']) ?> →</a> · <a href="/top">Top dogs →</a></p>
   </section>
   <?php endif; ?>
 </main>

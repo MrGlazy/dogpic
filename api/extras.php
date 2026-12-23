@@ -436,6 +436,9 @@ function run_award_job(): void
                 return;
             }
         }
+        if (function_exists('analytics_cleanup')) {
+            analytics_cleanup();
+        }
         $official = (int) q('SELECT id FROM users WHERE username = ?', ['dogpic'])->fetchColumn();
         if (!$official) {
             return;

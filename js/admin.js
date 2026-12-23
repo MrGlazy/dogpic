@@ -1,10 +1,10 @@
 // js/admin.js
 // Admin dashboard at dogpic.net/adminaccess/1: overview numbers, every user, photo and comment,
 // reports and tools. Only DogPic admins (the emails in api/config.php) get any data: the server checks every request.
-import { $, esc, avatar, toast, timeAgo, sized } from "./utils.js?v=20";
+import { $, esc, avatar, toast, timeAgo, sized } from "./utils.js?v=21";
 
 const TABS = [
-  ["overview", "📊 Overview"], ["users", "👥 Users"], ["photos", "📸 Photos"],
+  ["overview", "📊 Overview"], ["traffic", "📈 Traffic"], ["users", "👥 Users"], ["photos", "📸 Photos"],
   ["comments", "💬 Comments"], ["reports", "🚩 Reports"], ["money", "💰 Money"], ["contests", "🏆 Contests"], ["tools", "🧰 Tools"],
 ];
 const enc = encodeURIComponent;
@@ -51,7 +51,7 @@ async function showTab() {
   const t = ctx.newRender();
   body.innerHTML = ctx.loading;
   try {
-    await { overview, users, photos, comments, reports, money, contests, tools }[tab](body, t);
+    await { overview, traffic, users, photos, comments, reports, money, contests, tools }[tab](body, t);
   } catch (e) {
     if (ctx.isCurrent(t)) body.innerHTML = ctx.errorBox(e.message || "Something went wrong.");
   }
@@ -338,6 +338,96 @@ async function reports(body, t) {
 }
 
 // ---------- Tools ----------
+// ---------- Traffic: DogPic's own visitor statistics ----------
+let trafficDays = 7;
+async function traffic(body, t) {
+  const a = await ctx.store.adminAnalytics(trafficDays);
+  if (!ctx.isCurrent(t)) return;
+  const pct = (n, total) => total ? Math.round(n / total * 100) + "%" : "0%";
+  const label = k => k === "" ? "—" : k;
+  const table = (title, rows, first, linkFn) => `
+    <section class="card"><h2>${title}</h2>${rows.length ? `<div class="table-wrap"><table class="admin-table">
+      <tr><th>${first}</th><th>Views</th><th>Visitors</th></tr>
+      ${rows.map(r => `<tr><td>${linkFn ? linkFn(r.k) : esc(label(r.k))}</td><td>${num(r.views)}</td><td>${num(r.visitors)}</td></tr>`).join("")}
+    </table></div>` : `<p class="muted">Nothing yet.</p>`}</section>`;
+  const share = (title, rows) => {
+    const total = rows.reduce((s, r) => s + +r.visitors, 0);
+    return `<section class="card"><h2>${title}</h2>${rows.length ? `<ul class="share-list">${rows.map(r => `
+      <li><span>${esc(label(r.k))}</span><span class="share-bar"><span style="width:${pct(+r.visitors, total)}"></span></span><span class="muted small">${pct(+r.visitors, total)}</span></li>`).join("")}</ul>`
+      : `<p class="muted">Nothing yet.</p>`}</section>`;
+  };
+  const maxDay = Math.max(1, ...a.series.map(d => d.visitors));
+  const maxHour = Math.max(1, ...a.hours);
+  const bars = (items, max, labelFn, titleFn) => `<div class="bars">${items.map((v, i) =>
+    `<span class="bar-col" title="${esc(titleFn(i))}"><span class="bar-fill" style="height:${Math.round(v / max * 100)}%"></span><span class="bar-x">${labelFn(i)}</span></span>`).join("")}</div>`;
+  const pageLink = p => {
+    const href = p.startsWith("/#/") ? p.slice(1) : p;
+    return `<a href="${esc(href)}" target="_blank" rel="noopener">${esc(p)}</a>`;
+  };
+  body.innerHTML = `
+    <div class="seg traffic-range">${[[1, "Today"], [7, "7 days"], [30, "30 days"], [90, "90 days"]].map(([d, l]) =>
+      `<button type="button" class="seg-btn" data-days="${d}" aria-selected="${d === trafficDays}">${l}</button>`).join("")}</div>
+    <section class="admin-tiles">${[
+      ["🟢", "On the site now", a.liveNow, "Last 5 minutes"],
+      ["👀", "Visitors", a.visitors, `${num(a.visitorsToday)} today`],
+      ["📄", "Page views", a.views, `${num(a.viewsToday)} today`],
+      ["📚", "Pages per visitor", a.pagesPerVisitor, ""],
+      ["🔑", "Logged-in members", a.loggedIn, "who visited"],
+    ].map(([e, l, n, sub]) => `<div class="card admin-tile"><span class="muted small">${e} ${l}</span><strong>${typeof n === "number" && n % 1 ? n : num(n)}</strong>${sub ? `<span class="muted small">${sub}</span>` : ""}</div>`).join("")}</section>
+    ${a.days > 1 ? `<section class="card"><h2>Visitors per day</h2>${bars(a.series.map(d => d.visitors), maxDay,
+      i => a.series.length <= 14 || i % Math.ceil(a.series.length / 10) === 0 ? a.series[i].date.slice(5) : "",
+      i => `${a.series[i].date}: ${a.series[i].visitors} visitors, ${a.series[i].views} page views`)}</section>` : ""}
+    <section class="card"><h2>Busiest hours <span class="muted small">(page views, UTC; France is UTC+1)</span></h2>${bars(a.hours, maxHour,
+      i => i % 3 === 0 ? String(i) : "", i => `${i}:00–${i}:59 UTC: ${a.hours[i]} page views`)}</section>
+    <div class="two-col">${table("Top pages", a.pages, "Page", pageLink)}${table("Where visitors come from", a.referrers, "Website", k => k ? esc(k) : `<span class="muted">Direct or unknown</span>`)}</div>
+    <div class="two-col">${share("Devices", a.devices)}${share("Browsers", a.browsers)}</div>
+    <div class="two-col">${share("Systems", a.os)}${share("Languages", a.langs)}</div>
+    ${a.countries.some(c => c.k) ? share("Countries", a.countries) : ""}
+    ${a.campaigns.some(c => c.k) ? table("Campaigns (?ref= or utm_source= links)", a.campaigns, "Source") : ""}
+    <section class="card"><h2>Most active IP addresses</h2>
+      <p class="muted small">IP addresses are kept for 30 days, then deleted automatically. Click one to see its visits.</p>
+      ${a.ips.length ? `<div class="table-wrap"><table class="admin-table"><tr><th>IP address</th><th>Views</th><th>Last visit</th><th>Accounts</th></tr>
+      ${a.ips.map(r => `<tr><td><button type="button" class="link-btn" data-ip="${esc(r.ip)}">${esc(r.ip)}</button></td><td>${num(r.views)}</td>
+        <td>${seen(String(r.last).replace(" ", "T") + "Z")}</td><td>${r.users ? r.users.split(",").map(u => `<a ${open("u/" + enc(u))}>@${esc(u)}</a>`).join(", ") : "—"}</td></tr>`).join("")}
+      </table></div>` : `<p class="muted">Nothing yet.</p>`}</section>
+    <section class="card"><h2>Recent visits</h2>
+      <form id="visitFilter" class="admin-search"><input name="ip" placeholder="IP address"><input name="path" placeholder="Page contains…">
+        <button class="btn small">Filter</button><button type="button" id="visitClear" class="btn small ghost">Clear</button></form>
+      <div class="table-wrap"><table class="admin-table visits"><thead><tr><th>When</th><th>Page</th><th>From</th><th>Device</th><th>IP address</th><th>Who</th></tr></thead>
+        <tbody id="visitRows"></tbody></table></div>
+      <button id="moreVisits" class="btn small block" hidden>Load more</button></section>
+    <p class="muted small">These are DogPic's own statistics; search engine robots aren't counted. For more detail (where in the world, how long people stay), see Google Analytics in the Tools tab.</p>`;
+  body.querySelectorAll("[data-days]").forEach(b => b.onclick = () => { trafficDays = +b.dataset.days; traffic(body, ctx.newRender()); });
+  const f = $("#visitFilter");
+  const rows = $("#visitRows");
+  const more = $("#moreVisits");
+  let offset = 0;
+  const load = async reset => {
+    if (reset) { offset = 0; rows.innerHTML = `<tr><td colspan="6">${ctx.loading}</td></tr>`; }
+    const list = await ctx.store.adminVisits({ ip: f.ip.value.trim(), path: f.path.value.trim(), offset });
+    if (reset) rows.innerHTML = list.length ? "" : `<tr><td colspan="6" class="muted">No visits found.</td></tr>`;
+    rows.insertAdjacentHTML("beforeend", list.map(v => `<tr>
+      <td title="${esc(v.time)}">${seen(v.time)}</td><td>${pageLink(v.path)}</td>
+      <td>${v.referrerHost ? `<a href="${esc(v.referrer)}" target="_blank" rel="noopener noreferrer">${esc(v.referrerHost)}</a>` : v.utm ? esc(v.utm) : "—"}</td>
+      <td>${esc(v.device)} · ${esc(v.browser)} · ${esc(v.os)}${v.lang ? ` · ${esc(v.lang)}` : ""}${v.country ? ` · ${esc(v.country)}` : ""}</td>
+      <td>${v.ip ? `<button type="button" class="link-btn" data-ip="${esc(v.ip)}">${esc(v.ip)}</button>` : `<span class="muted">deleted</span>`}</td>
+      <td>${v.username ? `<a ${open("u/" + enc(v.username))}>@${esc(v.username)}</a>` : `<span class="muted small">${esc(v.visitor.slice(0, 6))}</span>`}</td></tr>`).join(""));
+    offset += list.length;
+    more.hidden = list.length < 100;
+  };
+  f.onsubmit = e => { e.preventDefault(); load(true).catch(err => toast(err.message)); };
+  $("#visitClear").onclick = () => { f.reset(); load(true).catch(err => toast(err.message)); };
+  more.onclick = () => load(false).catch(err => toast(err.message));
+  body.addEventListener("click", e => {
+    const ip = e.target.closest("[data-ip]")?.dataset.ip;
+    if (!ip) return;
+    f.ip.value = ip;
+    load(true).catch(err => toast(err.message));
+    f.scrollIntoView({ behavior: "smooth" });
+  });
+  await load(true);
+}
+
 // ---------- Money: affiliate links, donations, DogPic Plus ----------
 async function money(body, t) {
   const m = await ctx.store.adminMoney();

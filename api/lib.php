@@ -115,6 +115,30 @@ function install_if_needed(PDO $pdo): void
         $pdo->exec('CREATE TABLE IF NOT EXISTS starter_posts (file VARCHAR(120) NOT NULL PRIMARY KEY, post_id INT UNSIGNED NULL,
                     created_at DATETIME NOT NULL) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
     }
+    // Visitor statistics for the admin page's Traffic tab.
+    try {
+        $pdo->query('SELECT 1 FROM pageviews LIMIT 0');
+    } catch (PDOException $e) {
+        $pdo->exec('CREATE TABLE IF NOT EXISTS pageviews (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  created_at DATETIME NOT NULL,
+  path VARCHAR(255) NOT NULL,
+  referrer VARCHAR(300) NULL,
+  referrer_host VARCHAR(120) NULL,
+  utm_source VARCHAR(60) NULL,
+  visitor CHAR(16) NOT NULL,
+  ip VARCHAR(45) NULL,
+  user_id INT UNSIGNED NULL,
+  device VARCHAR(10) NOT NULL,
+  browser VARCHAR(20) NOT NULL,
+  os VARCHAR(20) NOT NULL,
+  lang VARCHAR(10) NULL,
+  country CHAR(2) NULL,
+  INDEX pv_time (created_at),
+  INDEX pv_visitor (visitor, created_at),
+  INDEX pv_ip (ip)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
+    }
     // Weekly "top dogs" email (its own on/off switch in Settings).
     try {
         $pdo->query('SELECT digest_email FROM users LIMIT 0');

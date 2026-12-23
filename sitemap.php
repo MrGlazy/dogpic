@@ -34,7 +34,7 @@ foreach ($posts as $p) {
 }
 $url('/about.html', '2026-12-20');
 $url('/contact.html', '2026-12-20');
-$url('/guides/', '2026-12-20');
+$url('/guides/', '2026-12-23');
 $url('/shop', '2026-12-22');
 $url('/can-dogs-eat', '2026-12-22');
 foreach (array_keys(require __DIR__ . '/food/foods.php') as $f) {
@@ -42,5 +42,26 @@ foreach (array_keys(require __DIR__ . '/food/foods.php') as $f) {
 }
 foreach (['dog-photo-tips', 'dog-photo-ideas', 'share-pet-photos-safely'] as $g) {
     $url("/guides/$g.html", '2026-12-20');
+}
+foreach (['christmas-dangers-for-dogs', 'new-puppy-checklist'] as $g) {
+    $url("/guides/$g.html", '2026-12-23');
+}
+$url('/top', $newest);
+$url('/challenge', gmdate('Y-m-d'));
+// Breeds nobody has posted yet still have a guide page.
+$withPhotos = array_column($breeds, 'breed');
+foreach (array_keys(require __DIR__ . '/data/breeds.php') as $b) {
+    if (!in_array($b, $withPhotos, true)) {
+        $url(breed_path($b), '2026-12-23');
+    }
+}
+// Dog owners' profiles, for everyone with at least one photo.
+try {
+    foreach (q('SELECT u.username, MAX(p.created_at) last FROM users u JOIN posts p ON p.user_id = u.id AND p.is_hidden = 0
+                WHERE u.is_banned = 0 GROUP BY u.id ORDER BY last DESC LIMIT 5000')->fetchAll() as $u) {
+        $url('/u/' . $u['username'], gmdate('Y-m-d', strtotime($u['last'] . ' UTC')));
+    }
+} catch (Throwable $e) {
+    // the sitemap still works without profiles
 }
 echo "</urlset>\n";
