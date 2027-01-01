@@ -71,7 +71,7 @@ function page_head(string $title, string $desc, ?string $canonical, ?string $ima
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<script src="/js/consent.js?v=25"></script>
+<script src="/js/consent.js?v=26"></script>
 <!-- Google tag (Google Analytics via Tag Manager) -->
 <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WNDMWLDX"></script>
 <script>
@@ -100,7 +100,7 @@ function page_head(string $title, string $desc, ?string $canonical, ?string $ima
 <script type="application/ld+json"><?= json_encode($ld, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
 <?php endforeach; ?>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=<?= ADSENSE_CLIENT ?>" crossorigin="anonymous"></script>
-<link rel="stylesheet" href="/css/styles.css?v=25">
+<link rel="stylesheet" href="/css/styles.css?v=26">
 </head>
 <body class="seo-page">
 <header class="topbar">
@@ -113,6 +113,7 @@ function page_head(string $title, string $desc, ?string $canonical, ?string $ima
       <a href="/top">Top dogs</a>
       <a href="/guides/">Guides</a>
       <a href="/can-dogs-eat">Dog food</a>
+      <a href="/dog-names">Names</a>
     </nav>
     <a class="btn primary small seo-cta" href="/#/new">＋ Post your dog</a>
   </div>
@@ -124,7 +125,7 @@ function page_foot(): void
 {
     ?>
 <footer class="seo-foot">
-  <p><a href="/">DogPic</a> · <a href="/breeds">Dog breeds</a> · <a href="/top">Top dogs</a> · <a href="/challenge">Daily challenge</a> · <a href="/guides/">Guides</a> · <a href="/shop">Shop</a> · <a href="/can-dogs-eat">Can dogs eat…?</a> · <a href="/about.html">About</a> · <a href="/contact.html">Contact</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></p>
+  <p><a href="/">DogPic</a> · <a href="/breeds">Dog breeds</a> · <a href="/top">Top dogs</a> · <a href="/challenge">Daily challenge</a> · <a href="/guides/">Guides</a> · <a href="/shop">Shop</a> · <a href="/can-dogs-eat">Can dogs eat…?</a> · <a href="/dog-names">Dog names</a> · <a href="/dog-age-calculator">Dog age calculator</a> · <a href="/about.html">About</a> · <a href="/contact.html">Contact</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></p>
   <p class="muted small">© <?= gmdate('Y') ?> DogPic.net · A free community for sharing dog photos.</p>
 </footer>
 </body>

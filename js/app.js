@@ -1,12 +1,12 @@
 // js/app.js
 // DogPic single-page app. Routes live in the URL hash: #/, #/p/12, #/u/name, #/breed/Corgi …
-import { CONFIG } from "./config.js?v=25";
-import { createStore } from "./store.js?v=25";
-import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=25";
-import { $, esc, timeAgo, avatar, sized, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=25";
-import { todayChallenge, challengeFor } from "./challenge.js?v=25";
-import { computeBadges } from "./badges.js?v=25";
-import { adSlot, initAds, setAdFree } from "./ads.js?v=25";
+import { CONFIG } from "./config.js?v=26";
+import { createStore } from "./store.js?v=26";
+import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=26";
+import { $, esc, timeAgo, avatar, sized, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=26";
+import { todayChallenge, challengeFor } from "./challenge.js?v=26";
+import { computeBadges } from "./badges.js?v=26";
+import { adSlot, initAds, setAdFree } from "./ads.js?v=26";
 
 const PAGE_SIZE = 12;
 const view = $("#view");
@@ -224,6 +224,11 @@ async function renderSidebar() {
       <p class="muted">Chocolate, cheese, bananas, grapes… Quick answers for 70 foods.</p>
       <span class="go">Check a food →</span>
     </a>
+    <section class="card side-card tools-card">
+      <h2>🧰 Free dog tools</h2>
+      <p><a href="/dog-age-calculator">🎂 How old is my dog in human years?</a></p>
+      <p><a href="/dog-names">🏷️ Hundreds of dog name ideas</a></p>
+    </section>
     <section class="card side-card support-card">
       <h2>💛 Support DogPic</h2>
       <p class="muted">DogPic is free. The best way to help: invite a friend with a dog! Supporters get a ⭐, no ads and a golden profile.</p>
@@ -233,12 +238,12 @@ async function renderSidebar() {
     </section>
     <div id="sideAd"></div>
     <footer class="side-foot">
-      <a href="/breeds">Breeds</a> · <a href="/guides/">Guides</a> · <a href="/shop">Shop</a> · <a href="/can-dogs-eat">Can dogs eat…?</a> · <a href="about.html">About</a> · <a href="contact.html">Contact</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a>
+      <a href="/breeds">Breeds</a> · <a href="/guides/">Guides</a> · <a href="/shop">Shop</a> · <a href="/can-dogs-eat">Can dogs eat…?</a> · <a href="/dog-names">Dog names</a> · <a href="/dog-age-calculator">Dog age calculator</a> · <a href="about.html">About</a> · <a href="contact.html">Contact</a> · <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a>
       <p>© ${new Date().getFullYear()} DogPic.net</p>
     </footer>`;
   syncSideAd();
   if (store.listContests) {
-    import("./extras.js?v=25").then(m => m.contestStrip(store)).then(html => { const box = $("#sideContest"); if (box) box.innerHTML = html; }).catch(() => {});
+    import("./extras.js?v=26").then(m => m.contestStrip(store)).then(html => { const box = $("#sideContest"); if (box) box.innerHTML = html; }).catch(() => {});
   }
   try {
     const dog = await dogOfTheDay();
@@ -333,7 +338,7 @@ function setLike(btn, on, n) {
 // Share opens the "share picture" maker (story/post image) with a copy-link button.
 async function share(p, heading) {
   try {
-    const { openShareDialog } = await import("./sharecard.js?v=25");
+    const { openShareDialog } = await import("./sharecard.js?v=26");
     await openShareDialog(p, { url: postUrl(p.id), heading, ref: me?.username || "" });
   } catch {
     const url = postUrl(p.id);
@@ -445,7 +450,7 @@ async function renderFeed({ breed = "", q = "" }) {
   });
   feedState = { t, breed, q, sort, offset: 0, count: 0, done: false, loading: false };
   if (!breed && !q && store.listContests) {
-    import("./extras.js?v=25").then(m => m.contestStrip(store)).then(html => {
+    import("./extras.js?v=26").then(m => m.contestStrip(store)).then(html => {
       if (t === renderId && $("#contestStrip")) $("#contestStrip").innerHTML = html;
     }).catch(() => {});
   }
@@ -672,7 +677,7 @@ async function renderProfile(username) {
   });
   $("#shareProfile").onclick = () => copyText(`${CONFIG.siteUrl}/u/${enc(user.username)}${me?.username ? `?ref=${enc(me.username)}` : ""}`);
   view.querySelectorAll("[data-follows]").forEach(b => b.onclick = async () => {
-    try { (await import("./extras.js?v=25")).showFollows(pageContext(), user.username, b.dataset.follows); } catch (e) { toast(e.message); }
+    try { (await import("./extras.js?v=26")).showFollows(pageContext(), user.username, b.dataset.follows); } catch (e) { toast(e.message); }
   });
   const fb = $("#followBtn");
   if (fb) fb.onclick = async () => {
@@ -1204,17 +1209,17 @@ function pageContext() {
 }
 
 async function renderSettings() {
-  const { renderSettingsPage } = await import("./settings.js?v=25");
+  const { renderSettingsPage } = await import("./settings.js?v=26");
   return renderSettingsPage(pageContext());
 }
 
 async function extrasPage(name, arg) {
-  const m = await import("./extras.js?v=25");
+  const m = await import("./extras.js?v=26");
   return m[name](pageContext(), arg);
 }
 
 async function renderNotifications() {
-  const { renderNotificationsPage } = await import("./notifications.js?v=25");
+  const { renderNotificationsPage } = await import("./notifications.js?v=26");
   return renderNotificationsPage({ ...pageContext(), showUnread });
 }
 
@@ -1223,7 +1228,7 @@ async function renderAdmin() {
   if (!document.querySelector('meta[name="robots"][content^="noindex"]')) {
     document.head.insertAdjacentHTML("beforeend", '<meta name="robots" content="noindex, nofollow">');
   }
-  const { renderAdminPage } = await import("./admin.js?v=25");
+  const { renderAdminPage } = await import("./admin.js?v=26");
   return renderAdminPage(pageContext());
 }
 
