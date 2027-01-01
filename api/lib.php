@@ -127,6 +127,25 @@ function install_if_needed(PDO $pdo): void
             // users table not created yet
         }
     }
+    // Founding Pack: the first 100 members to share a dog get a number forever. first_post_nudged: one reminder email sent.
+    try {
+        $pdo->query('SELECT founder_no FROM users LIMIT 0');
+    } catch (PDOException $e) {
+        try {
+            $pdo->query('SELECT 1 FROM users LIMIT 0');
+            $pdo->exec('ALTER TABLE users ADD COLUMN founder_no SMALLINT UNSIGNED NULL, ADD COLUMN first_post_nudged TINYINT(1) NOT NULL DEFAULT 0, ADD UNIQUE KEY user_founder (founder_no)');
+            // Members who already shared a dog get the first numbers, in the order they first posted.
+            $rows = $pdo->query("SELECT p.user_id FROM posts p JOIN users u ON u.id = p.user_id
+                                 WHERE p.is_hidden = 0 AND u.is_banned = 0 AND u.username <> 'dogpic'
+                                 GROUP BY p.user_id ORDER BY MIN(p.created_at), p.user_id LIMIT 100")->fetchAll(PDO::FETCH_COLUMN);
+            $set = $pdo->prepare('UPDATE users SET founder_no = ? WHERE id = ?');
+            foreach ($rows as $i => $uid) {
+                $set->execute([$i + 1, $uid]);
+            }
+        } catch (PDOException $e2) {
+            // users table not created yet
+        }
+    }
     // Dog profiles: one row per dog, and each photo points at its dog.
     try {
         $pdo->query('SELECT 1 FROM dogs LIMIT 0');
@@ -406,6 +425,7 @@ function user_out(array $u): array
         'isAdmin' => is_admin($u),
         'avatar' => avatar_url($u['avatar_path'] ?? null),
         'plus' => is_plus($u),
+        'hasPosted' => (bool) q('SELECT 1 FROM posts WHERE user_id = ? LIMIT 1', [$u['id']])->fetchColumn(),
     ];
 }
 

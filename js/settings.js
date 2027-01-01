@@ -1,7 +1,7 @@
 // js/settings.js
 // "Settings" page (#/settings): profile photo, name, bio, username, password, your photos and likes,
 // devices, data download and account deletion. Loaded by app.js only when the page is opened.
-import { $, esc, avatar, toast, resizeImage } from "./utils.js?v=24";
+import { $, esc, avatar, toast, resizeImage } from "./utils.js?v=25";
 
 export async function renderSettingsPage(ctx) {
   const { view, store, loading } = ctx;
@@ -74,8 +74,8 @@ export async function renderSettingsPage(ctx) {
         <span>Let DogPic feature my photos on its social media
           <span class="muted small">Like the weekly top dogs post on DogPic's Instagram, Facebook or TikTok, always with credit to you. Off unless you turn it on.</span></span></label>` : ""}
       ${store.setDigestEmail ? `<label class="switch-row"><input id="digestEmail" type="checkbox" ${me.digestEmail ? "checked" : ""}>
-        <span>Weekly top dogs email
-          <span class="muted small">The week's most-loved dogs, only if you haven't visited for a week.</span></span></label>` : ""}
+        <span>Weekly top dogs email and reminders
+          <span class="muted small">The week's most-loved dogs, only if you haven't visited for a week, and one reminder if you haven't shared your first dog.</span></span></label>` : ""}
     </section>
 
     <section class="card settings-card">

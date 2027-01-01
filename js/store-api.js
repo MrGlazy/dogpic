@@ -1,15 +1,17 @@
 // js/store-api.js
 // LIVE backend: talks to the PHP API in /api on your Hostinger server.
-import { computeStats } from "./badges.js?v=24";
+import { computeStats } from "./badges.js?v=25";
 
 // Who invited this visitor (remembered from a ?ref= link for 30 days by consent.js).
+let foundingCache = null;
+
 function inviteRef() {
   try {
     const r = JSON.parse(localStorage.getItem("dp_ref") || "null");
     return r && Date.now() - r.t < 30 * 864e5 ? r.u : "";
   } catch { return ""; }
 }
-import { cleanUsername, checkPostInput } from "./store.js?v=24";
+import { cleanUsername, checkPostInput } from "./store.js?v=25";
 
 const TOKEN_KEY = "dp_token";
 
@@ -147,7 +149,16 @@ export function createApiStore(cfg) {
       form.append("caption", caption);
       if (challengeDate) form.append("challenge", "1");
       if (contestId) form.append("contestId", contestId);
-      return (await call("posts", { form })).post;
+      const post = (await call("posts", { form })).post;
+      if (session) session.hasPosted = true;
+      foundingCache = null;
+      return post;
+    },
+
+    // How many Founding Pack spots (numbered badges for the first 100 members to share a dog) are left.
+    async foundingLeft() {
+      foundingCache ??= call("founding").catch(() => { foundingCache = null; return null; });
+      return foundingCache;
     },
 
     async deletePost(post) { await call("post/delete", { json: { id: post.id } }); },

@@ -1,12 +1,12 @@
 // js/app.js
 // DogPic single-page app. Routes live in the URL hash: #/, #/p/12, #/u/name, #/breed/Corgi …
-import { CONFIG } from "./config.js?v=24";
-import { createStore } from "./store.js?v=24";
-import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=24";
-import { $, esc, timeAgo, avatar, sized, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=24";
-import { todayChallenge, challengeFor } from "./challenge.js?v=24";
-import { computeBadges } from "./badges.js?v=24";
-import { adSlot, initAds, setAdFree } from "./ads.js?v=24";
+import { CONFIG } from "./config.js?v=25";
+import { createStore } from "./store.js?v=25";
+import { BREEDS, POPULAR_BREEDS } from "./breeds.js?v=25";
+import { $, esc, timeAgo, avatar, sized, toast, resizeImage, checkIn, dayKey, utcDayStart, copyText } from "./utils.js?v=25";
+import { todayChallenge, challengeFor } from "./challenge.js?v=25";
+import { computeBadges } from "./badges.js?v=25";
+import { adSlot, initAds, setAdFree } from "./ads.js?v=25";
 
 const PAGE_SIZE = 12;
 const view = $("#view");
@@ -238,7 +238,7 @@ async function renderSidebar() {
     </footer>`;
   syncSideAd();
   if (store.listContests) {
-    import("./extras.js?v=24").then(m => m.contestStrip(store)).then(html => { const box = $("#sideContest"); if (box) box.innerHTML = html; }).catch(() => {});
+    import("./extras.js?v=25").then(m => m.contestStrip(store)).then(html => { const box = $("#sideContest"); if (box) box.innerHTML = html; }).catch(() => {});
   }
   try {
     const dog = await dogOfTheDay();
@@ -333,7 +333,7 @@ function setLike(btn, on, n) {
 // Share opens the "share picture" maker (story/post image) with a copy-link button.
 async function share(p, heading) {
   try {
-    const { openShareDialog } = await import("./sharecard.js?v=24");
+    const { openShareDialog } = await import("./sharecard.js?v=25");
     await openShareDialog(p, { url: postUrl(p.id), heading, ref: me?.username || "" });
   } catch {
     const url = postUrl(p.id);
@@ -413,6 +413,7 @@ async function renderFeed({ breed = "", q = "" }) {
   view.innerHTML = `
     <a class="card challenge-strip mobile-only" href="#/challenge">
       <span>${c.emoji} Today's challenge: <strong>${esc(c.theme)}</strong></span><span class="go">Enter →</span></a>
+    ${!breed && !q ? `<div id="welcomeBox"></div>` : ""}
     <div id="contestStrip"></div>
     <div class="feed-head">
       <div class="feed-title"><h1>${esc(title)}</h1>
@@ -433,6 +434,7 @@ async function renderFeed({ breed = "", q = "" }) {
     <div id="feed" class="feed"></div>
     <div id="feedMore" class="more"></div>`;
   $("#breedSelect").onchange = e => go(e.target.value ? "breed/" + enc(e.target.value) : "");
+  if (!breed && !q) renderWelcome(t);
   $("#randomPup")?.addEventListener("click", async e => {
     e.currentTarget.disabled = true;
     try { const id = await store.randomPostId(); if (id) go("p/" + enc(id)); else toast("No pups yet!"); }
@@ -443,7 +445,7 @@ async function renderFeed({ breed = "", q = "" }) {
   });
   feedState = { t, breed, q, sort, offset: 0, count: 0, done: false, loading: false };
   if (!breed && !q && store.listContests) {
-    import("./extras.js?v=24").then(m => m.contestStrip(store)).then(html => {
+    import("./extras.js?v=25").then(m => m.contestStrip(store)).then(html => {
       if (t === renderId && $("#contestStrip")) $("#contestStrip").innerHTML = html;
     }).catch(() => {});
   }
@@ -616,6 +618,7 @@ async function renderProfile(username) {
       <div class="ph-main">
         ${user.displayName ? `<h1>${esc(user.displayName)}${officialTag(user.username)}${plusTag(user.plus)}</h1><p class="ph-handle">@${esc(user.username)}</p>`
           : `<h1>@${esc(user.username)}${officialTag(user.username)}${plusTag(user.plus)}</h1>`}
+        ${user.founderNo ? `<p><span class="founder-pill" title="One of the first 100 members to share a dog on DogPic">🏅 Founding Pack #${user.founderNo}</span></p>` : ""}
         ${user.bio ? `<p class="ph-bio">${esc(user.bio)}</p>` : ""}
         <p class="muted">${user.location ? `📍 ${esc(user.location)} · ` : ""}Joined ${new Date(user.createdAt).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</p>
         ${store.follow ? `<p class="follow-counts"><button type="button" class="link-btn" data-follows="followers"><strong id="followerN">${followers}</strong> follower${followers === 1 ? "" : "s"}</button>
@@ -669,7 +672,7 @@ async function renderProfile(username) {
   });
   $("#shareProfile").onclick = () => copyText(`${CONFIG.siteUrl}/u/${enc(user.username)}${me?.username ? `?ref=${enc(me.username)}` : ""}`);
   view.querySelectorAll("[data-follows]").forEach(b => b.onclick = async () => {
-    try { (await import("./extras.js?v=24")).showFollows(pageContext(), user.username, b.dataset.follows); } catch (e) { toast(e.message); }
+    try { (await import("./extras.js?v=25")).showFollows(pageContext(), user.username, b.dataset.follows); } catch (e) { toast(e.message); }
   });
   const fb = $("#followBtn");
   if (fb) fb.onclick = async () => {
@@ -715,18 +718,13 @@ async function renderProfile(username) {
 function renderUpload(contestId = "", dogId = "") {
   const t = ++renderId;
   document.title = "Share a dog pic · DogPic";
-  if (!me?.username) {
-    sessionStorage.setItem("dp_after", "#/new");
-    view.innerHTML = `<section class="card center">
-      <p class="big-emoji">📸</p><h1>Share your dog</h1>
-      <p>Create a free account to post. It only takes a minute.</p>
-      <p class="code-links"><a class="btn primary" href="#/signup">Sign up</a><a class="btn" href="#/login">Log in</a></p></section>`;
-    return;
-  }
+  const guest = !me?.username;
   const c = todayChallenge();
   view.innerHTML = `
     <section class="card form-card">
-      <h1>Share a dog pic</h1>
+      <h1>${guest ? "Share your dog 📸" : "Share a dog pic"}</h1>
+      ${guest ? `<p class="muted">Free and quick: pick a photo, then make your account in one step (or <a href="#/login" id="guestLogin">log in</a>).</p>` : ""}
+      <div id="draftNote"></div>
       <form id="postForm" novalidate>
         <label class="drop" id="drop">
           <input type="file" name="photo" accept="image/*" class="visually-hidden">
@@ -742,13 +740,27 @@ function renderUpload(contestId = "", dogId = "") {
         <label class="check"><input type="checkbox" name="challenge" checked>
           <span>Enter today's challenge: <strong>${c.emoji} ${esc(c.theme)}</strong></span></label>
         <div id="contestPick"></div>
-        <button class="btn primary block" id="postBtn">Post</button>
+        <button class="btn primary block" id="postBtn">${guest ? "Next: create my free account →" : "Post"}</button>
         <p class="muted small">By posting you agree to the <a href="terms.html">Terms</a>. Only post photos you took or have the right to share.</p>
       </form>
     </section>`;
   const form = $("#postForm");
   const input = form.photo;
-  if (store.listDogs) {
+  let draftBlob = null; // a photo chosen before signing up, kept while they made their account
+  $("#guestLogin")?.addEventListener("click", () => sessionStorage.setItem("dp_after", "#/new"));
+  loadDraft().then(d => {
+    if (!d || t !== renderId) return;
+    draftBlob = d.blob;
+    const img = $("#preview");
+    img.src = URL.createObjectURL(d.blob);
+    img.hidden = false;
+    $("#dropText").hidden = true;
+    if (!form.dogName.value) form.dogName.value = d.dogName || "";
+    if (!form.breed.value) form.breed.value = d.breed || "";
+    if (!form.caption.value) form.caption.value = d.caption || "";
+    if (!guest) $("#draftNote").innerHTML = `<p class="draft-note">🎉 You're in! Your photo is ready: check the details and tap <strong>Post</strong>.</p>`;
+  });
+  if (guest) { /* dog list and contests need an account */ } else if (store.listDogs) {
     store.listDogs(me.username).then(dogs => {
       if (t !== renderId || !dogs.length) return;
       const pick = d => {
@@ -770,7 +782,7 @@ function renderUpload(contestId = "", dogId = "") {
       if (first && !form.dogName.value) pick(first);
     }).catch(() => {});
   }
-  if (store.listContests) {
+  if (!guest && store.listContests) {
     store.listContests().then(({ active }) => {
       if (t !== renderId || !active.length) return;
       $("#contestPick").innerHTML = `<label>Enter a contest <span class="muted">(optional)</span><select name="contestId">
@@ -782,6 +794,7 @@ function renderUpload(contestId = "", dogId = "") {
   const showPreview = () => {
     const f = input.files[0];
     if (!f) return;
+    draftBlob = null;
     const img = $("#preview");
     img.src = URL.createObjectURL(f);
     img.hidden = false;
@@ -800,15 +813,27 @@ function renderUpload(contestId = "", dogId = "") {
   form.onsubmit = async e => {
     e.preventDefault();
     const f = input.files[0];
-    if (!f) return toast("Choose a photo first 📷");
-    if (!f.type.startsWith("image/")) return toast("That file isn't a photo.");
-    if (f.size > 30e6) return toast("That photo is too big (max 30 MB).");
+    if (!f && !draftBlob) return toast("Choose a photo first 📷");
+    if (f && !f.type.startsWith("image/")) return toast("That file isn't a photo.");
+    if (f && f.size > 30e6) return toast("That photo is too big (max 30 MB).");
     const btn = $("#postBtn");
+    if (guest) {
+      if (!form.dogName.value.trim() || !form.breed.value.trim()) return toast("Add your dog's name and breed 🐶");
+      btn.disabled = true;
+      try {
+        const blob = f ? await resizeImage(f, store.maxImageSize) : draftBlob;
+        await saveDraft({ blob, dogName: form.dogName.value.trim(), breed: form.breed.value.trim(), caption: form.caption.value.trim() });
+        window.dataLayer?.push({ event: "guest_draft" });
+      } catch { /* private browsing: they'll pick the photo again after signing up */ }
+      sessionStorage.setItem("dp_after", "#/new");
+      toast(`Almost there! Make your free account and ${form.dogName.value.trim() || "your dog"} goes live 🐾`);
+      return go("signup");
+    }
     btn.disabled = true;
     btn.textContent = "Posting…";
     try {
       const before = await myBadges();
-      const blob = await resizeImage(f, store.maxImageSize);
+      const blob = f ? await resizeImage(f, store.maxImageSize) : draftBlob;
       const p = await store.createPost({
         blob,
         dogName: form.dogName.value.trim(),
@@ -817,6 +842,7 @@ function renderUpload(contestId = "", dogId = "") {
         challengeDate: form.challenge.checked ? c.date : null,
         contestId: form.contestId?.value || "",
       });
+      clearDraft();
       toast("Posted! 🎉");
       const fresh = (await myBadges()).filter(b => !before.some(x => x.id === b.id));
       fresh.forEach((b, i) => setTimeout(() => toast(`New badge unlocked: ${b.emoji} ${b.name}!`), 600 + i * 900));
@@ -829,6 +855,62 @@ function renderUpload(contestId = "", dogId = "") {
       btn.textContent = "Post";
     }
   };
+}
+
+// ---------- Guest drafts ----------
+// A photo picked before signing up is kept in the browser (IndexedDB) until it's posted, for up to a day.
+function draftDb() {
+  return new Promise((resolve, reject) => {
+    const r = indexedDB.open("dogpic", 1);
+    r.onupgradeneeded = () => r.result.createObjectStore("drafts");
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error);
+  });
+}
+async function draftOp(mode, fn) {
+  const db = await draftDb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction("drafts", mode);
+    const req = fn(tx.objectStore("drafts"));
+    tx.oncomplete = () => { db.close(); resolve(req?.result); };
+    tx.onerror = () => { db.close(); reject(tx.error); };
+  });
+}
+const saveDraft = d => draftOp("readwrite", s => s.put({ ...d, at: Date.now() }, "post"));
+const clearDraft = () => draftOp("readwrite", s => s.delete("post")).catch(() => {});
+async function loadDraft() {
+  try {
+    const d = await draftOp("readonly", s => s.get("post"));
+    if (d && Date.now() - d.at < 864e5 && d.blob) return d;
+    if (d) clearDraft();
+  } catch { /* no IndexedDB */ }
+  return null;
+}
+
+// ---------- Welcome box at the top of the feed ----------
+// Visitors: what DogPic is and one big button. Members who haven't posted yet: a nudge to share their first dog.
+async function renderWelcome(t) {
+  const box = $("#welcomeBox");
+  if (!box || (me?.username && me.hasPosted !== false)) return;
+  const f = store.foundingLeft ? await store.foundingLeft() : null;
+  if (t !== renderId) return;
+  const founding = f && f.left > 0
+    ? `<p class="founding-line">🏅 <strong>${f.left} of ${f.total}</strong> Founding Pack spots left: the first ${f.total} members to share a dog get a numbered badge forever.</p>` : "";
+  if (me?.username) {
+    box.innerHTML = `<section class="card welcome nudge">
+      <div><h2>Your dog's spot is waiting 🐾</h2>
+      <p>Share your first photo and enter today's challenge${f && f.left > 0 ? " to join the Founding Pack" : ""}.</p>${founding}</div>
+      <a class="btn primary" href="#/new">📸 Share my dog</a></section>`;
+    return;
+  }
+  const c = todayChallenge();
+  box.innerHTML = `<section class="card welcome">
+    <h2>Show off your dog 🐶</h2>
+    <p class="welcome-sub">Share a photo, collect ❤️ from other dog lovers and try to win today's challenge: <strong>${c.emoji} ${esc(c.theme)}</strong>.</p>
+    ${founding}
+    <p class="welcome-cta"><a class="btn primary" href="#/new">📸 Share your dog, it's free</a> <a class="btn" href="#/challenge">See the challenge</a></p>
+    <ul class="welcome-points"><li>📸 Post in 30 seconds</li><li>🏆 A new challenge every day</li><li>🏅 Badges and Top Dog rankings</li></ul>
+  </section>`;
 }
 
 async function myBadges() {
@@ -970,7 +1052,9 @@ function renderSignup() {
   document.title = "Sign up · DogPic";
   if (me?.username) return go("u/" + enc(me.username));
   if (store.mode === "demo") return renderDemoLogin();
-  view.innerHTML = authShell("Create your account", "Join the friendliest dog community online. It's free!", `
+  const posting = sessionStorage.getItem("dp_after") === "#/new";
+  view.innerHTML = authShell("Create your account", posting ? "Last step! Your photo is saved: make your free account and we'll take you straight back to post it."
+    : "Join the friendliest dog community online. It's free!", `
     ${googleBlock()}
     <form id="signupForm">
       <label>Username<input name="username" required minlength="3" maxlength="20" pattern="[A-Za-z0-9_]{3,20}"
@@ -1120,17 +1204,17 @@ function pageContext() {
 }
 
 async function renderSettings() {
-  const { renderSettingsPage } = await import("./settings.js?v=24");
+  const { renderSettingsPage } = await import("./settings.js?v=25");
   return renderSettingsPage(pageContext());
 }
 
 async function extrasPage(name, arg) {
-  const m = await import("./extras.js?v=24");
+  const m = await import("./extras.js?v=25");
   return m[name](pageContext(), arg);
 }
 
 async function renderNotifications() {
-  const { renderNotificationsPage } = await import("./notifications.js?v=24");
+  const { renderNotificationsPage } = await import("./notifications.js?v=25");
   return renderNotificationsPage({ ...pageContext(), showUnread });
 }
 
@@ -1139,7 +1223,7 @@ async function renderAdmin() {
   if (!document.querySelector('meta[name="robots"][content^="noindex"]')) {
     document.head.insertAdjacentHTML("beforeend", '<meta name="robots" content="noindex, nofollow">');
   }
-  const { renderAdminPage } = await import("./admin.js?v=24");
+  const { renderAdminPage } = await import("./admin.js?v=25");
   return renderAdminPage(pageContext());
 }
 

@@ -464,6 +464,7 @@ function run_award_job(): void
             }
         }
         send_weekly_digests();
+        send_first_post_reminders();
     } catch (Throwable $e) {
         error_log('DogPic awards: ' . $e->getMessage());
     }
@@ -571,4 +572,94 @@ function invites_route(string $key): void
         'friends' => array_map(fn ($r) => ['username' => $r['username'], 'avatar' => avatar_url($r['avatar_path']),
             'joined' => iso($r['created_at']), 'posted' => (bool) $r['posted']], $rows),
     ]);
+}
+
+// ---------- Founding Pack and first-post reminder ----------
+
+const FOUNDING_SPOTS = 100;
+
+// Gives a member the next Founding Pack number when they share their first dog, while spots are left.
+function claim_founder_spot(array $u): void
+{
+    if ($u['username'] === OFFICIAL || !empty($u['founder_no'])) {
+        return;
+    }
+    try {
+        q('UPDATE users u JOIN (SELECT COALESCE(MAX(founder_no), 0) + 1 n FROM users) m
+           SET u.founder_no = m.n WHERE u.id = ? AND u.founder_no IS NULL AND m.n <= ?', [$u['id'], FOUNDING_SPOTS]);
+    } catch (PDOException $e) {
+        // Two first posts at the same moment: the unique number went to the other one. Try once more.
+        try {
+            q('UPDATE users u JOIN (SELECT COALESCE(MAX(founder_no), 0) + 1 n FROM users) m
+               SET u.founder_no = m.n WHERE u.id = ? AND u.founder_no IS NULL AND m.n <= ?', [$u['id'], FOUNDING_SPOTS]);
+        } catch (PDOException $e2) {
+            error_log('DogPic founder: ' . $e2->getMessage());
+        }
+    }
+}
+
+function founding_left(): int
+{
+    return max(0, FOUNDING_SPOTS - (int) q('SELECT COALESCE(MAX(founder_no), 0) FROM users')->fetchColumn());
+}
+
+function growth_route(string $key): void
+{
+    if ($key === 'GET founding') {
+        header('Cache-Control: public, max-age=60');
+        json_out(['left' => founding_left(), 'total' => FOUNDING_SPOTS]);
+    }
+}
+
+// One friendly email to members who signed up 1 to 14 days ago but never shared a dog.
+function send_first_post_reminders(int $batch = 10): int
+{
+    $people = q("SELECT u.id, u.email, u.username FROM users u
+                 WHERE u.first_post_nudged = 0 AND u.digest_email = 1 AND u.is_banned = 0 AND u.email_verified = 1
+                   AND u.username IS NOT NULL AND u.username <> ? AND u.created_at BETWEEN ? AND ?
+                   AND NOT EXISTS (SELECT 1 FROM posts p WHERE p.user_id = u.id)
+                 ORDER BY u.id LIMIT $batch", [OFFICIAL, gmdate('Y-m-d H:i:s', time() - 14 * 86400), gmdate('Y-m-d H:i:s', time() - 86400)])->fetchAll();
+    if (!$people) {
+        return 0;
+    }
+    $site = site_url();
+    $h = fn ($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+    $left = founding_left();
+    $c = challenge_for(gmdate('Y-m-d'));
+    $sent = 0;
+    foreach ($people as $p) {
+        q('UPDATE users SET first_post_nudged = 1 WHERE id = ?', [$p['id']]);
+        $unsub = unsubscribe_url((int) $p['id']) . '&what=digest';
+        $founding = $left > 0 ? "The first " . FOUNDING_SPOTS . " members to share a dog join the Founding Pack, with a numbered badge forever. $left spots are left." : '';
+        $subject = 'Your dog is missing from DogPic 🐾';
+        $text = "Hi @{$p['username']},\n\nThanks for joining DogPic! You haven't shared your dog yet. It takes 30 seconds: $site/#/new\n\n"
+            . "Today's photo challenge is \"{$c['theme']}\" {$c['emoji']}. The most-liked photo wins tomorrow.\n"
+            . ($founding ? "\n$founding\n" : '')
+            . "\nThis is the only reminder we'll send. Email settings: $site/#/settings · Unsubscribe: $unsub\n";
+        $html = '<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;padding:24px;color:#2b2118">'
+            . '<h2 style="margin:0 0 12px">🐶 DogPic</h2>'
+            . '<p style="font-size:15px">Hi @' . $h($p['username']) . ', thanks for joining! You haven\'t shared your dog yet. It takes 30 seconds.</p>'
+            . '<p style="font-size:15px">Today\'s photo challenge is <strong>' . $h($c['emoji'] . ' ' . $c['theme']) . '</strong>. The most-liked photo wins tomorrow.</p>'
+            . ($founding ? '<p style="font-size:15px;background:#fff6d9;border-radius:12px;padding:12px">🏅 ' . $h($founding) . '</p>' : '')
+            . '<p style="margin:22px 0"><a href="' . $h("$site/#/new") . '" style="background:#ff7a45;color:#231004;text-decoration:none;padding:12px 22px;border-radius:999px;font-weight:bold">📸 Share your dog</a></p>'
+            . '<p style="font-size:12px;color:#7a6a5c">This is the only reminder we\'ll send. '
+            . '<a href="' . $h("$site/#/settings") . '" style="color:#a93d0c">Email settings</a> · <a href="' . $h($unsub) . '" style="color:#a93d0c">Unsubscribe</a></p></div>';
+        try {
+            send_mail($p['email'], $subject, $text, $html, ["List-Unsubscribe: <$unsub>", 'List-Unsubscribe-Post: List-Unsubscribe=One-Click']);
+            $sent++;
+        } catch (Throwable $e) {
+            error_log('DogPic reminder: ' . $e->getMessage());
+            break;
+        }
+    }
+    return $sent;
+}
+
+// Today's photo challenge, picked the same way as js/challenge.js.
+function challenge_for(string $date): array
+{
+    $themes = require __DIR__ . '/../data/challenges.php';
+    $day = intdiv(strtotime($date . ' 00:00:00 UTC'), 86400);
+    [$emoji, $theme] = $themes[(($day % count($themes)) + count($themes)) % count($themes)];
+    return ['emoji' => $emoji, 'theme' => $theme];
 }

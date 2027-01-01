@@ -571,3 +571,22 @@ h1.post-title { font-size: 1.05rem; margin: 0; line-height: 1.5; letter-spacing:
 .weekly-preview img { max-width: 360px; width: 100%; border-radius: 12px; box-shadow: 0 6px 24px rgba(60,30,10,.2); }
 .weekly-format { margin: 10px 0; display: flex; gap: 6px; }
 #weeklyCaption { width: 100%; font: inherit; padding: .6em; border: 1px solid var(--line); border-radius: 12px; }
+
+/* ---------- Welcome, Founding Pack, guest drafts ---------- */
+.welcome { background: linear-gradient(135deg, #fff3e8, #ffe1cf); border: 1px solid #ffd2b8; }
+.welcome h2 { font-size: 1.45rem; margin: 0 0 6px; }
+.welcome-sub { margin: 0 0 10px; }
+.welcome-cta { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+.welcome-points { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; color: #5a4a3c; font-size: .9rem; }
+.founding-line { background: #fff6d9; border-radius: 12px; padding: 8px 12px; margin: 8px 0; font-size: .92rem; }
+.welcome.nudge { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.welcome.nudge h2 { font-size: 1.15rem; }
+.welcome.nudge p { margin: 4px 0; }
+.founder-pill { display: inline-block; background: linear-gradient(160deg, #fff6d9, #ffe8dc); box-shadow: inset 0 0 0 1.5px var(--gold); color: #6b4a00; border-radius: 999px; padding: 3px 12px; font-weight: 700; font-size: .85rem; }
+.draft-note { background: #e9f8ee; border-radius: 12px; padding: 10px 12px; }
+@media (max-width: 700px) {
+  .welcome h2 { font-size: 1.2rem; }
+  .welcome-points, .welcome-cta .btn:not(.primary) { display: none; }
+  .welcome-cta { margin: 10px 0 0; }
+  .welcome .founding-line { font-size: .85rem; padding: 6px 10px; }
+}
