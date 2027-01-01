@@ -1,6 +1,6 @@
 // js/store-api.js
 // LIVE backend: talks to the PHP API in /api on your Hostinger server.
-import { computeStats } from "./badges.js?v=25";
+import { computeStats } from "./badges.js?v=26";
 
 // Who invited this visitor (remembered from a ?ref= link for 30 days by consent.js).
 let foundingCache = null;
@@ -11,7 +11,7 @@ function inviteRef() {
     return r && Date.now() - r.t < 30 * 864e5 ? r.u : "";
   } catch { return ""; }
 }
-import { cleanUsername, checkPostInput } from "./store.js?v=25";
+import { cleanUsername, checkPostInput } from "./store.js?v=26";
 
 const TOKEN_KEY = "dp_token";
 

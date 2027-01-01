@@ -37,6 +37,11 @@ $url('/contact.html', '2026-12-20');
 $url('/guides/', '2026-12-23');
 $url('/shop', '2026-12-22');
 $url('/can-dogs-eat', '2026-12-23');
+$url('/dog-age-calculator', '2027-01-01');
+$url('/dog-names', '2027-01-01');
+foreach (array_keys(require __DIR__ . '/data/names.php') as $l) {
+    $url("/dog-names/$l", '2027-01-01');
+}
 foreach (array_keys(require __DIR__ . '/food/foods.php') as $f) {
     $url("/can-dogs-eat/$f", '2026-12-22');
 }

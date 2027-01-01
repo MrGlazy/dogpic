@@ -1,7 +1,7 @@
 // js/admin.js
 // Admin dashboard at dogpic.net/adminaccess/1: overview numbers, every user, photo and comment,
 // reports and tools. Only DogPic admins (the emails in api/config.php) get any data: the server checks every request.
-import { $, esc, avatar, toast, timeAgo, sized } from "./utils.js?v=25";
+import { $, esc, avatar, toast, timeAgo, sized } from "./utils.js?v=26";
 
 const TABS = [
   ["overview", "📊 Overview"], ["traffic", "📈 Traffic"], ["users", "👥 Users"], ["photos", "📸 Photos"],
@@ -432,7 +432,7 @@ async function traffic(body, t) {
 async function social(body, t) {
   const r = await ctx.store.adminSocial();
   if (!ctx.isCurrent(t)) return;
-  const { makeWeeklyCard, weeklyCaption } = await import("./sharecard.js?v=25");
+  const { makeWeeklyCard, weeklyCaption } = await import("./sharecard.js?v=26");
   const posts = r.posts.slice(0, 3);
   body.innerHTML = `
     <section class="card">

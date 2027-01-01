@@ -590,3 +590,40 @@ h1.post-title { font-size: 1.05rem; margin: 0; line-height: 1.5; letter-spacing:
   .welcome-cta { margin: 10px 0 0; }
   .welcome .founding-line { font-size: .85rem; padding: 6px 10px; }
 }
+
+/* ---------- Dog tools: age calculator and names ---------- */
+.tools-card p { margin: 6px 0; }
+.tools-card a { font-weight: 600; color: var(--brand-text); text-decoration: none; }
+.age-form fieldset { border: 0; padding: 0; margin: 0 0 14px; }
+.age-form legend { font-weight: 700; margin-bottom: 6px; }
+.age-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.age-row label { display: flex; flex-direction: column; gap: 4px; font-size: .9rem; }
+.age-row input { width: 110px; padding: .55em .7em; border: 1px solid var(--line); border-radius: 12px; font: inherit; background: #fff; }
+.age-row .or-birthday input { width: 170px; }
+.size-pick { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.size-pick legend { grid-column: 1 / -1; }
+.size-opt { position: relative; display: block; cursor: pointer; }
+.size-opt input { position: absolute; opacity: 0; }
+.size-opt span { display: flex; flex-direction: column; gap: 2px; border: 2px solid var(--line); border-radius: 14px; padding: 10px 12px; background: #fff; height: 100%; }
+.size-opt small { font-size: .78rem; }
+.size-opt input:checked + span { border-color: var(--brand); background: var(--brand-soft); }
+.size-opt input:focus-visible + span { outline: 3px solid var(--brand-text); outline-offset: 2px; }
+.age-result { background: #fff6d9; border-radius: 16px; padding: 14px 18px; }
+.age-result p { margin: 4px 0; }
+.age-big { font-size: 1.2rem; }
+.age-big strong { font-size: 2.6rem; color: var(--brand-text); }
+.table-wrap { overflow-x: auto; }
+.age-table { border-collapse: collapse; width: 100%; font-size: .95rem; }
+.age-table th, .age-table td { padding: 6px 10px; border-bottom: 1px solid var(--line); text-align: center; }
+.age-table th[scope=row] { text-align: left; }
+.age-table thead th small { display: block; font-weight: 400; color: var(--muted); font-size: .72rem; }
+.tool-cta { background: linear-gradient(135deg, #fff3e8, #ffe1cf); }
+.name-grid { list-style: none; padding: 0; margin: 12px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; }
+.name-grid li { background: var(--brand-soft); border-radius: 10px; padding: 6px 10px; font-weight: 600; }
+ol.name-grid.popular { list-style: decimal inside; }
+.picked-name { font-size: 1.3rem; font-weight: 800; color: var(--brand-text); margin-left: 8px; }
+.name-lists { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
+.name-lists a { display: block; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; text-decoration: none; color: inherit; background: #fff; }
+.name-lists.big a strong { display: block; }
+.name-lists.big small { color: var(--muted); font-size: .82rem; }
+.size-opt input:checked + span .muted { color: #5e4f42; }

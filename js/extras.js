@@ -1,9 +1,9 @@
 // js/extras.js
 // Pages loaded only when opened: ⭐ DogPic Plus (#/plus), contests (#/contests, #/contest/3)
 // and the printable QR poster (#/poster, #/poster/username).
-import { CONFIG } from "./config.js?v=25";
-import { $, esc, avatar, toast, sized } from "./utils.js?v=25";
-import { adSlot } from "./ads.js?v=25";
+import { CONFIG } from "./config.js?v=26";
+import { $, esc, avatar, toast, sized } from "./utils.js?v=26";
+import { adSlot } from "./ads.js?v=26";
 
 const enc = encodeURIComponent;
 const longDate = d => new Date(d + (d.length === 10 ? "T00:00:00Z" : "")).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
@@ -161,7 +161,7 @@ export async function renderPosterPage(ctx, username) {
   document.title = "Printable poster · DogPic";
   const forUser = /^[a-z0-9_]{3,20}$/.test(username || "") ? username : "";
   const url = forUser ? `${CONFIG.siteUrl}/#/u/${enc(forUser)}` : `${CONFIG.siteUrl}/?ref=poster`;
-  const { default: qrcode } = await import("./vendor/qrcode.js?v=25");
+  const { default: qrcode } = await import("./vendor/qrcode.js?v=26");
   const qr = qrcode(0, "M");
   qr.addData(url);
   qr.make();
@@ -260,7 +260,7 @@ export async function renderDogPage(ctx, id) {
     box.hidden = !box.hidden;
     if (!box.hidden) {
       box.scrollIntoView({ behavior: "smooth", block: "start" });
-      try { const { BREEDS } = await import("./breeds.js?v=25"); $("#dogBreedList").innerHTML = BREEDS.map(b => `<option value="${esc(b)}">`).join(""); } catch { /* optional */ }
+      try { const { BREEDS } = await import("./breeds.js?v=26"); $("#dogBreedList").innerHTML = BREEDS.map(b => `<option value="${esc(b)}">`).join(""); } catch { /* optional */ }
     }
   };
   $("#dogCancel").onclick = () => { box.hidden = true; };
@@ -286,7 +286,7 @@ export async function renderInvitePage(ctx) {
   document.title = "Invite friends · DogPic";
   view.innerHTML = loading;
   const [{ count, friends }, { shareButtonsHtml, tagUrl }, { default: qrcode }] = await Promise.all([
-    store.listInvites(), import("./sharecard.js?v=25"), import("./vendor/qrcode.js?v=25"),
+    store.listInvites(), import("./sharecard.js?v=26"), import("./vendor/qrcode.js?v=26"),
   ]);
   if (!ctx.isCurrent(t)) return;
   const link = `${CONFIG.siteUrl}/?ref=${encodeURIComponent(me.username)}`;
