@@ -35,6 +35,7 @@ extras_route("$method $route");
 analytics_route("$method $route");
 dogs_route("$method $route");
 invites_route("$method $route");
+growth_route("$method $route");
 
 switch ("$method $route") {
 
@@ -340,7 +341,7 @@ switch ("$method $route") {
         echo '<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DogPic emails</title>'
             . '<div style="font-family:Arial,sans-serif;max-width:460px;margin:60px auto;padding:24px;text-align:center;color:#2b2118">'
             . '<p style="font-size:48px;margin:0">🐶</p>'
-            . ($ok ? '<h1>You\'re unsubscribed</h1><p>' . ($digest ? 'We won\'t send you the weekly top dogs email any more.' : 'We won\'t email you about likes and comments any more.') . ' You can turn it back on in Settings.</p>'
+            . ($ok ? '<h1>You\'re unsubscribed</h1><p>' . ($digest ? 'We won\'t send you the weekly top dogs email or reminders any more.' : 'We won\'t email you about likes and comments any more.') . ' You can turn it back on in Settings.</p>'
                    : '<h1>That link didn\'t work</h1><p>You can turn notification emails off in Settings.</p>')
             . '<p><a href="' . $site . '/#/settings" style="color:#a93d0c">Open Settings</a> · <a href="' . $site . '/" style="color:#a93d0c">Back to DogPic</a></p></div>';
         exit;
@@ -538,6 +539,7 @@ switch ("$method $route") {
             [$u['id'], $path, $dogName, $breed, $caption, $challenge, $contest, $dogId, now()]);
         $row = q(POST_SELECT . ' WHERE p.id = ?', [db()->lastInsertId()])->fetch();
         indexnow_post($row);
+        claim_founder_spot($u);
         // A member someone invited just shared their first dog: tell the person who invited them (once).
         $inv = q('SELECT referred_by FROM users WHERE id = ? AND referred_by IS NOT NULL AND invite_notified = 0', [$u['id']])->fetchColumn();
         if ($inv && q('UPDATE users SET invite_notified = 1 WHERE id = ? AND invite_notified = 0', [$u['id']])->rowCount()) {
@@ -652,7 +654,7 @@ switch ("$method $route") {
         if (!preg_match(USERNAME_RE, $name)) {
             json_out(['profile' => null]);
         }
-        $user = q('SELECT id, username, display_name, bio, location, avatar_path, created_at, plus_until FROM users WHERE username = ? AND is_banned = 0', [$name])->fetch();
+        $user = q('SELECT id, username, display_name, bio, location, avatar_path, created_at, plus_until, founder_no FROM users WHERE username = ? AND is_banned = 0', [$name])->fetch();
         if (!$user) {
             json_out(['profile' => null]);
         }
@@ -668,6 +670,7 @@ switch ("$method $route") {
                 'displayName' => $user['display_name'] ?? '', 'bio' => $user['bio'] ?? '', 'location' => $user['location'] ?? '',
                 'avatar' => avatar_url($user['avatar_path']),
                 'plus' => is_plus($user),
+                'founderNo' => $user['founder_no'] ? (int) $user['founder_no'] : null,
             ],
             'posts' => array_map(fn ($p) => [
                 'createdAt' => iso($p['created_at']), 'likes' => (int) $p['like_count'],

@@ -1,6 +1,6 @@
 // js/notifications.js
 // The 🔔 page (#/notifications): who loved, commented on or mentioned you. Opening it marks everything as read.
-import { esc, avatar, timeAgo, toast, sized } from "./utils.js?v=24";
+import { esc, avatar, timeAgo, toast, sized } from "./utils.js?v=25";
 
 const enc = encodeURIComponent;
 
